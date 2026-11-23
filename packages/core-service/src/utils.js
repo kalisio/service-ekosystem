@@ -1,6 +1,8 @@
 import _ from 'lodash'
 import { minimatch } from 'minimatch'
 
+export * from './utils.cql.js'
+
 // const GEOMETRY_TYPES = ['Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon', 'GeometryCollection']
 
 export function filterSource (name, filter) {
