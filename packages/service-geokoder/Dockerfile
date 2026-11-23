@@ -1,6 +1,23 @@
 ARG NODE_VERSION=20
 ARG DEBIAN_VERSION=bookworm
 
+# We must build core-service first in it's own stage, so we can just copy dist/ folder
+# and not the whole vite & other devDepdencies required to build
+FROM node:${NODE_VERSION}-${DEBIAN_VERSION}-slim AS core-builder
+
+WORKDIR /app
+
+RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
+
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json vite.base-config.js ./
+COPY packages/core-service ./packages/core-service
+
+RUN pnpm install \
+  --frozen-lockfile \
+  --filter @kalisio/core-service \
+  --ignore-scripts && \
+  pnpm build:core-service
+
 FROM node:${NODE_VERSION}-${DEBIAN_VERSION}-slim AS builder
 
 WORKDIR /app
@@ -40,10 +57,11 @@ RUN DEBIAN_FRONTEND=noninteractive && \
   rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder --chown=node:node /app /app
+COPY --from=core-builder --chown=node:node /app /app/packages/core-service/dist /app/packages/core-service/dist
 RUN ln -s /app/packages/service-geokoder /geokoder
 
 USER node
 WORKDIR /geokoder
 EXPOSE 8080
 
-CMD ["node", "--conditions=development", "src/main.js"]
+CMD ["node", "src/main.js"]
