@@ -1,0 +1,62 @@
+{
+  "name": "@kalisio/service-mcp",
+  "description": "Kalisio MCP hub exposing the commands of applications and services as MCP tools",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "DOCKER_BUILDKIT=1 docker build -t ${KALISIO_DOCKERHUB_URL:-docker.io}/kalisio/mcp:${IMAGE_TAG:-dev} --build-arg NODE_VERSION=${NODE_VERSION:-24} --build-arg DEBIAN_VERSION=${DEBIAN_VERSION:-bookworm} -f ./Dockerfile ../..",
+    "dev": "node --conditions=development --watch src/main.js",
+    "lint": "standard --fix",
+    "release": "git tag \"$(node -p \"const p=require('./package.json');p.name+'@'+p.version\")\" # e.g. git tag @kalisio/service-mcp@0.1.0",
+    "postrelease": "git push origin \"$(node -p \"const p=require('./package.json');p.name+'@'+p.version\")\" # e.g. git push origin @kalisio/service-mcp@0.1.0",
+    "test": "vitest run --coverage"
+  },
+  "keywords": [
+    "kalisio",
+    "mcp"
+  ],
+  "author": {
+    "name": "Kalisio",
+    "email": "contact@kalisio.com",
+    "url": "https://github.com/kalisio"
+  },
+  "contributors": [],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kalisio/service-ekosystem.git",
+    "directory": "packages/service-mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/kalisio/service-ekosystem/issues"
+  },
+  "homepage": "https://github.com/kalisio/service-ekosystem/tree/master/packages/service-mcp",
+  "standard": {
+    "ignore": [
+      "dist/**"
+    ]
+  },
+  "dependencies": {
+    "@feathersjs/configuration": "catalog:",
+    "@feathersjs/errors": "catalog:",
+    "@feathersjs/express": "catalog:",
+    "@feathersjs/feathers": "catalog:",
+    "@kalisio/feathers-commands": "catalog:",
+    "@kalisio/feathers-distributed": "catalog:",
+    "@modelcontextprotocol/sdk": "catalog:",
+    "compression": "catalog:",
+    "cors": "catalog:",
+    "debug": "catalog:",
+    "feathers-hooks-common": "catalog:",
+    "helmet": "catalog:",
+    "lodash": "catalog:",
+    "winston": "catalog:"
+  },
+  "devDependencies": {
+    "@feathersjs/authentication": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

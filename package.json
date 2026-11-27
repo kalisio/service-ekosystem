@@ -12,6 +12,7 @@
     "build:service-katalog": "pnpm --filter @kalisio/service-katalog build",
     "build:service-kfs": "pnpm --filter @kalisio/service-kfs build",
     "build:service-kross": "pnpm --filter @kalisio/service-kross build",
+    "build:service-mcp": "pnpm --filter @kalisio/service-mcp build",
     "bump": "changeset version",
     "clear": "pnpm -r exec rimraf node_modules dist coverage",
     "docs:build": "pnpm --filter docs run build",
@@ -27,6 +28,7 @@
     "lint:service-katalog": "pnpm --filter @kalisio/service-katalog lint",
     "lint:service-kfs": "pnpm --filter @kalisio/service-kfs lint",
     "lint:service-kross": "pnpm --filter @kalisio/service-kross lint",
+    "lint:service-mcp": "pnpm --filter @kalisio/service-mcp lint",
     "lint:service-trakkar": "pnpm --filter @kalisio/service-trakkar lint",
     "posttest": "pnpm lcov-result-merger --prepend-source-files 'packages/*/coverage/lcov.info' coverage/lcov.info",
     "prebump": "changeset",
@@ -38,6 +40,7 @@
     "release:service-katalog": "pnpm --filter @kalisio/service-katalog release",
     "release:service-kfs": "pnpm --filter @kalisio/service-kfs release",
     "release:service-kross": "pnpm --filter @kalisio/service-kross release",
+    "release:service-mcp": "pnpm --filter @kalisio/service-mcp release",
     "test": "pnpm -r --workspace-concurrency=1 test",
     "test:core-service": "pnpm --filter @kalisio/core-service test",
     "test:service-geokatcher": "pnpm --filter @kalisio/service-geokatcher test",
@@ -47,6 +50,7 @@
     "test:service-katalog": "pnpm --filter @kalisio/service-katalog test",
     "test:service-kfs": "pnpm --filter @kalisio/service-kfs test",
     "test:service-kross": "pnpm --filter @kalisio/service-kross test",
+    "test:service-mcp": "pnpm --filter @kalisio/service-mcp test",
     "test:service-trakkar": "pnpm --filter @kalisio/service-trakkar test"
   },
   "keywords": [
@@ -58,6 +62,7 @@
     "service-kapture",
     "service-katalog",
     "service-kfs",
+    "service-mcp",
     "service-trakkar"
   ],
   "author": {

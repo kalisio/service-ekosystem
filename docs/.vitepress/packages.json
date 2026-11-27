@@ -7,5 +7,6 @@
   "service-trakkar",
   "service-geokatcher",
   "service-kross",
-  "service-core"
+  "service-core",
+  "service-mcp"
 ]

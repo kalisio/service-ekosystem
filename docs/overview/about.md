@@ -10,4 +10,5 @@ This repository contains the following packages:
 - **[@kalisio/service-kapture](../packages/service-kapture)**
 - **[@kalisio/service-katalog](../packages/service-katalog)**
 - **[@kalisio/service-kfs](../packages/service-kfs)**
+- **[@kalisio/service-mcp](../packages/service-mcp)**
 - **[@kalisio/service-trakkar](../packages/service-trakkar)**
