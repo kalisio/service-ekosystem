@@ -49,6 +49,11 @@ export async function createServer (config = {}) {
   app.use(express.json(bodyParserConfig?.json))
   app.use(express.urlencoded({ extended: true, ...bodyParserConfig?.urlencoded }))
 
+  // Allow BigInt to be serialized to string
+  app.set('json replacer', (key, value) =>
+    typeof value === 'bigint' ? value.toString() : value
+  )
+
   // Setup plugins and providers
   await app.configure(rest())
 
