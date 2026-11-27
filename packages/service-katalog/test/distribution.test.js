@@ -121,6 +121,15 @@ describe('Distribution tests', () => {
       expect(doc.name).toBe('test-layer')
     })
 
+    it('finds documents by a list of ids', async () => {
+      // Object IDs are serialized as strings through distribution and must be converted back
+      let res = await consumer.service('api/catalog').find({ query: { _id: { $in: [createdId] } } })
+      expect(res.data.map(doc => doc._id.toString())).toEqual([createdId])
+      // Also in nested operators like those used to retrieve project layers
+      res = await consumer.service('api/catalog').find({ query: { $or: [{ _id: { $in: [createdId] } }, { name: { $in: [] } }] } })
+      expect(res.data.map(doc => doc._id.toString())).toEqual([createdId])
+    })
+
     it('patches the document', async () => {
       const doc = await consumer.service('api/catalog').patch(createdId, { name: 'test-layer-patched' })
       expect(doc.name).toBe('test-layer-patched')
