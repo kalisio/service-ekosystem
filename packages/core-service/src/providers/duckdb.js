@@ -72,16 +72,21 @@ function getOverlayQuery (datasets, overlay) {
   const params = []
 
   sql.push('SELECT')
+  sql.push('  ST_XMin(ST_Extent(geom)) as xmin')
+  sql.push(', ST_XMax(ST_Extent(geom)) as xmax')
+  sql.push(', ST_YMin(ST_Extent(geom)) as ymin')
+  sql.push(', ST_YMax(ST_Extent(geom)) as ymax')
   if (overlay.type === 'cql2-json') {
     const candidates = filterSources(datasets, overlay.value.source)
     const dataset = candidates[0]
     const { sql: filterSql, params: filterParams } = cql2sql(overlay.value.query)
-    sql.push(`  overlay.${dataset.geometry} AS geom`)
+    sql.push(`, overlay.${dataset.geometry} AS geom`)
     sql.push(`FROM ${getDatasetRelation(dataset)} AS overlay`)
     sql.push(`WHERE ${filterSql}`)
     params.push(...filterParams)
   } else if (overlay.type === 'geometry') {
-    sql.push('  ST_GeomFromGeoJSON($1::VARCHAR) AS geom')
+    sql.push(', geom')
+    sql.push('FROM (SELECT ST_GeomFromGeoJSON($1::VARCHAR) AS geom)')
     params.push(JSON.stringify(overlay.value))
   }
 
@@ -182,7 +187,13 @@ export async function createDuckDBProvider (app) {
       sql.push(...indentSql(overlaySql, 2))
       sql.push(')')
       sql.push(...outputSql)
-      sql.push('JOIN overlay ON overlay.geom && output.geom AND ST_Intersects(output.geom, overlay.geom)')
+      sql.push('JOIN overlay ON')
+      // FIXME: use dataset eometry column to build bbox props
+      sql.push('    output.geom_bbox.xmin <= overlay.xmax')
+      sql.push('AND output.geom_bbox.xmax >= overlay.xmin')
+      sql.push('AND output.geom_bbox.ymin <= overlay.ymax')
+      sql.push('AND output.geom_bbox.ymax >= overlay.ymin')
+      sql.push('AND ST_Intersects(output.geom, overlay.geom)')
       params.push(...overlayParams, ...outputParams)
 
       const fullSql = sql.join('\n')
