@@ -182,7 +182,7 @@ export async function createDuckDBProvider (app) {
       sql.push(...indentSql(overlaySql, 2))
       sql.push(')')
       sql.push(...outputSql)
-      sql.push('JOIN overlay ON ST_Intersects(output.geom, overlay.geom)')
+      sql.push('JOIN overlay ON overlay.geom && output.geom AND ST_Intersects(output.geom, overlay.geom)')
       params.push(...overlayParams, ...outputParams)
 
       const fullSql = sql.join('\n')
