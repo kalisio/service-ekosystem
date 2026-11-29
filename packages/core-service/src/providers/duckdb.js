@@ -147,14 +147,16 @@ export async function createDuckDBProvider (app) {
   // Make sure we deal with plain objects and not node-config ones
   const { settings, s3, datasets: datasetsConfig = {} } = _.cloneDeep(config)
 
-  const instance = await DuckDBInstance.create(':memory:', _.mapValues(settings, String))
+  const instance = await DuckDBInstance.create(':memory:')
   // Extensions and secrets are bound to the instance so that we setup them once
   const connection = await instance.connect()
-  await connection.run('INSTALL spatial; LOAD spatial;')
-  await connection.run('INSTALL httpfs; LOAD httpfs;')
-  // if (config.enableStats) {
-  //   await connection.run('INSTALL http_stats FROM community; LOAD http_stats;')
-  // }
+  const sql = [
+    'INSTALL AND LOAD spatial;',
+    'INSTALL AND LOAD httpfs;'
+  ]
+  // Now that extensions have been loaded, apply settings, some might depend on extensions
+  sql.push(...Object.entries(settings).map(([key, value]) => `SET ${key} = '${String(value)}';`))
+  await connection.run(sql.join('\n'))
   if (s3) await connection.run(createS3SecretStatement(s3))
   connection.closeSync()
 
