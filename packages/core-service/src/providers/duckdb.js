@@ -141,8 +141,7 @@ function indentSql (lines, indent) {
   return indent ? lines.map((line) => `${' '.repeat(indent)}${line}`) : lines
 }
 
-export async function createDuckDBProvider (app) {
-  const config = _.get(app.get('providers'), 'DuckDB')
+export async function createDuckDBProvider ({ config, app = {} }) {
   if (!config) return null
   // Make sure we deal with plain objects and not node-config ones
   const { settings, s3, datasets: datasetsConfig = {} } = _.cloneDeep(config)
@@ -156,6 +155,7 @@ export async function createDuckDBProvider (app) {
   ]
   // Now that extensions have been loaded, apply settings, some might depend on extensions
   sql.push(...Object.entries(settings).map(([key, value]) => `SET ${key} = '${String(value)}';`))
+  debug(`Initializing DuckDB using:\n${indentSql(sql, 2).join('\n')}`)
   await connection.run(sql.join('\n'))
   if (s3) await connection.run(createS3SecretStatement(s3))
   connection.closeSync()

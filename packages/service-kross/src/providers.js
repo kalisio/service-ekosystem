@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import { createDuckDBProvider } from '@kalisio/core-service/providers'
 
 // Provider contract:
@@ -11,7 +12,7 @@ export const Providers = {
   async initialize (app) {
     app.providers = []
     const results = await Promise.allSettled([
-      createDuckDBProvider(app)
+      createDuckDBProvider({ config: _.get(app.get('providers'), 'DuckDB'), app })
     ])
     results.forEach((result) => {
       if (result.status !== 'fulfilled') {
