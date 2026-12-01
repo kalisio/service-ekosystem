@@ -246,11 +246,12 @@ export function convertCqlExpression (expression) {
 }
 
 export function convertCqlQuery (query) {
-  const encoding = _.get(query, 'filter-lang', 'cql-json')
+  let filter = _.get(query, 'filter')
+  // A filter given as query parameter is a string, ie text encoding, while one given as body (POST) is an object
+  const encoding = _.get(query, 'filter-lang', _.isString(filter) ? 'cql-text' : 'cql-json')
   // TODO: we support a small subset of text encoding
   // We experimented various BNF parser without success (bnf and abnf nodejs modules, OpenLayers v2 CQL parser)
   // if (encoding !== 'cql-json') throw new BadRequest('Only JSON encoding of CQL is supported')
-  let filter = _.get(query, 'filter')
   if (encoding === 'cql-text') {
     // Decode any remaining valid %XX sequences that qs may have left undecoded when
     // a raw % wildcard (not encoded as %25) in the same value caused decodeURIComponent to throw

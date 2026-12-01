@@ -183,6 +183,18 @@ function runTests (options = {
   it('get api definition', async () => {
     const response = await request.get(`${baseUrl}/definition`)
     expect(response.body.paths).toBeDefined()
+    expect(response.body.servers[0].url).toBe(baseUrl)
+    // All routes are described so that clients like the MCP hub can expose them
+    const operationIds = _.flatMap(_.values(response.body.paths), _.values).map(operation => operation.operationId)
+    expect(operationIds).toEqual(['getLandingPage', 'getHealthcheck', 'getApiDefinition', 'getRequirementsClasses',
+      'describeCollections', 'describeCollection', 'getFeatures', 'searchFeatures', 'getFeature',
+      'describeContextCollection', 'getContextFeatures', 'getContextFeature'])
+    // Internal references should be resolvable
+    const references = JSON.stringify(response.body).match(/"\$ref":"#\/[^"]+"/g)
+    references.forEach(reference => {
+      const referencePath = reference.replace(/"\$ref":"#\//, '').replace(/"$/, '').split('/')
+      expect(_.get(response.body, referencePath), reference).toBeDefined()
+    })
   })
 
   it('get collections', async () => {
@@ -669,6 +681,11 @@ function runTests (options = {
     expect(response.body.numberMatched).toBe(nbStationsWithNullInfluLocal)
     expect(response.body.numberReturned).toBe(1)
     expect(response.body.features[0].properties.InfluLocal).toBeNull()
+
+    // Text encoding is the default for a filter given as query parameter
+    response = await request.get(`${baseUrl}/collections/hubeau-stations/items`)
+      .query({ filter: 'InfluLocal IS NULL', limit: 1 })
+    expect(response.body.numberMatched).toBe(nbStationsWithNullInfluLocal)
 
     response = await request.get(`${baseUrl}/collections/hubeau-stations/items`)
       .query({ 'filter-lang': 'cql-text', filter: 'InfluLocal IS NOT NULL', limit: 1 })
