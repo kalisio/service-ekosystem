@@ -9,7 +9,6 @@ export default mergeConfig(baseConfig, defineConfig({
   root: __dirname,
   test: {
     name: 'service-kfs',
-    // Only this package's own tests — the nested mcp/ package has its own config.
     include: ['test/**/*.test.js'],
     env: {
       // Vite injects BASE_URL='/' into the test env, which would hijack the app
