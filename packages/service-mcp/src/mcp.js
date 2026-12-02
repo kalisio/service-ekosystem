@@ -12,7 +12,7 @@ function getAccessToken (extra) {
 
 // MCP server forwarding the token of the caller to providers.
 // Listing tools asks each application for the commands of the caller, calling a tool is routed from its name.
-export function createMcpServer (app) {
+function createMcpServer (app) {
   const mcpConfig = app.get('mcp')
   const providers = app.get('providersRegistry')
   const server = new Server({ name: mcpConfig.name, version: mcpConfig.version }, { capabilities: { tools: {} } })

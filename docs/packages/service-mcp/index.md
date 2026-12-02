@@ -7,7 +7,10 @@ description: Kalisio MCP hub exposing the commands of applications and services 
 
 _Kalisio MCP hub exposing the commands of applications and services as MCP tools_
 
-The hub serves a single MCP endpoint (Streamable HTTP, stateless) aggregating **providers**. A provider is a Kalisio application distributing its commands service, eg `api/commands` registered with `@kalisio/feathers-commands`, through [feathers-distributed](https://github.com/kalisio/feathers-ekosystem/tree/master/packages/feathers-distributed). Discovered commands services are registered under the key of their application, eg `kano/api/commands`, which prefixes the names of its tools.
+The hub serves a single MCP endpoint (Streamable HTTP, stateless) aggregating **providers**, each one being a commands service of `@kalisio/feathers-commands` whose key prefixes the names of its tools:
+
+- a **distributed provider** is a Kalisio application distributing its commands service, eg `api/commands`, through [feathers-distributed](https://github.com/kalisio/feathers-ekosystem/tree/master/packages/feathers-distributed). Discovered commands services are registered under the key of their application, eg `kano/api/commands`,
+- an **OpenAPI provider** is a service described by an [OpenAPI](https://spec.openapis.org/oas/v3.0.3) definition, eg [service-kfs](../service-kfs/), declared by configuration. The hub creates a commands service whose commands are the operations of the service, eg `kfs_getFeatures`.
 
 For each request the hub:
 
@@ -16,7 +19,7 @@ For each request the hub:
 3. on `tools/call`, routes the call to the application decoded from the tool name, eg `kano_showLayer` is the `showLayer` command of kano, then executes it through the remote commands service with the caller token, so that the application validates the input, authenticates and authorises the call with its own rules,
 4. truncates large results and writes an audit log entry.
 
-The hub keeps no command, neither verifies access tokens nor manages permissions, which are left to applications.
+The hub keeps no command, neither verifies access tokens nor manages permissions, which are left to applications and services.
 
 ```mermaid
 flowchart LR
@@ -29,7 +32,8 @@ flowchart LR
     listTools["3a. tools/list<br/>find on every app in parallel → kano_showLayer…"]
     callTool["3b. tools/call kano_showLayer<br/>decode prefix → create showLayer on kano"]
     limit["4. truncate result, audit log"]
-    providers[("providers<br/>kano → kano/api/commands")]
+    providers[("providers<br/>kano → kano/api/commands<br/>kfs → openapi/kfs/commands")]
+    openapi["openapi/kfs/commands<br/>one command per operation<br/>loaded on first use"]
     token --> server
     server --> listTools
     server --> callTool
@@ -38,17 +42,62 @@ flowchart LR
 
   kano["kano<br/>api/commands<br/>own hooks: token + permissions, validation"]
   other["other app<br/>api/commands<br/>same contract"]
+  kfs["kfs<br/>OGC API Features<br/>GET /definition, /collections…"]
 
   agent -- "JSON-RPC" --> token
   limit -- "tools, result" --> agent
   listTools -- "find + caller token" --> kano
   listTools -- "find + caller token" --> other
   callTool -- "create + caller token" --> kano
+  callTool -- "kfs_getFeatures" --> openapi
+  openapi -- "HTTP + caller or service token" --> kfs
   kano -. "feathers-distributed discovery" .-> providers
   other -. "feathers-distributed discovery" .-> providers
+  kfs -. "providers.OpenApi config + OpenAPI definition" .-> providers
 ```
 
-Applications announce their commands service over feathers-distributed (dotted arrows). Listing tools asks every application with the caller token, so that each user only sees what an application allows, while calling a tool goes to the single application named by the tool prefix.
+Applications announce their commands service over feathers-distributed, while services described by an OpenAPI definition are declared by configuration (dotted arrows). Listing tools asks every provider with the caller token, so that each user only sees what an application allows, while calling a tool goes to the single provider named by the tool prefix. The commands of an OpenAPI provider are executed by the hub as HTTP requests to the service.
+
+## OpenAPI providers
+
+OpenAPI providers are declared under `providers.OpenApi` in the configuration, keyed by the provider key, similarly to the proxies of [service-geokoder](../service-geokoder/). If a value is false-ish the provider won't be instanciated, otherwise it holds the provider options:
+
+```js
+module.exports = {
+  providers: {
+    OpenApi: {
+      kfs: {
+        // Base URL of the service
+        url: 'https://api.kalisio.com/kfs',
+        // Path of the OpenAPI definition, defaults to /definition as in Kalisio services
+        definition: '/definition',
+        // IDs of the operations to include and/or exclude, all of them by default
+        include: ['describeCollections', 'getFeatures', 'getApiDefinition'],
+        exclude: ['getApiDefinition'],
+        // Forward the access token of the caller as bearer token, true by default
+        forwardToken: false,
+        // Added to requests, eg a service token as query parameter or as bearer token
+        query: { jwt: 'service-token' },
+        headers: {}
+      }
+    }
+  }
+}
+```
+
+Commands are created with the OpenAPI utilities of [feathers-commands](https://kalisio.github.io/feathers-ekosystem/packages/feathers-commands), each operation becoming a command named after its operation ID, eg `kfs_getFeatures`:
+
+- its description is made of the summary and the description of the operation,
+- its effects depend on the HTTP method, `GET` being `read`, `DELETE` being `destructive` and other methods `write`,
+- its input holds the parameters of the operation named after them, plus a `body` property for a JSON request body,
+- query parameters use the form style, eg an array `bbox` not exploded is sent as `bbox=1,2,3,4` and an object `properties` as `status=active&country=FR`,
+- an HTTP error of the service is mapped to the matching Feathers error, eg `NotFound`.
+
+The definition is loaded on first use, ie the first `tools/list` or `tools/call`, with the same authentication as operations, as it might require the access token of a caller and the service might not be available when the hub starts. It is assumed to be static so that it is not loaded again, unless loading failed.
+
+::: warning
+The access token of the caller is forwarded to the service by default, only declare services trusted with it, otherwise set `forwardToken` to `false` and use a service token.
+:::
 
 ## Configuration
 
@@ -57,8 +106,10 @@ Applications announce their commands service over feathers-distributed (dotted a
 | `PORT` | Port of the hub | `8187` |
 | `DISTRIBUTION_TIMEOUT` | Timeout of remote commands service calls in ms | `30000` |
 | `MAX_RESULT_LENGTH` | Maximum number of characters of a tool result | `100000` |
+| `KFS_URL` | Base URL of [service-kfs](../service-kfs/), eg `https://api.kalisio.com/kfs`, declaring the `kfs` OpenAPI provider when set | - |
+| `KFS_TOKEN` | Service token of the `kfs` OpenAPI provider sent as `jwt` query parameter instead of the caller token, if any | - |
 
 Distribution can also be configured with the usual feathers-distributed environment variables, eg `PUBLICATION_DELAY`.
 
-`GET /api/healthcheck` lists the discovered providers.
+`GET /api/healthcheck` lists the providers with their type, `distributed` or `openapi`.
 

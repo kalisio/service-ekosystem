@@ -90,6 +90,10 @@ pnpm dev
 
 The API is then served at `http://localhost:8081/api`. The metadata endpoints (`/`, `/conformance`, `/definition`, `/healthcheck`) work out of the box; `/collections` becomes populated once an upstream application (e.g. Kano) distributes its feature services.
 
+## AI agents
+
+The `/definition` endpoint describes all the operations of the API, including CQL JSON search with `POST /collections/{collectionId}/items` and context-scoped collections, so that AI agents can query the service through the [service-mcp](../service-mcp/) hub, which exposes each operation as an MCP tool, eg `kfs_getFeatures`, when `KFS_URL` is set.
+
 ## Testing
 
 Run the internal test suite:

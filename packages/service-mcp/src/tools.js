@@ -25,7 +25,7 @@ export async function listCallerToolDefinitions (providers, accessToken, options
   return _.flatten(providersDefinitions)
 }
 
-export function limitResult (text, maxResultLength) {
+function limitResult (text, maxResultLength) {
   if (!maxResultLength || text.length <= maxResultLength) return text
   return _.truncate(text, { length: maxResultLength, omission: '' }) + `\n[truncated: result has ${text.length} characters, limit is ${maxResultLength}]`
 }

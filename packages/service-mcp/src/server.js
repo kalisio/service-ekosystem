@@ -7,7 +7,7 @@ import { feathers } from '@feathersjs/feathers'
 import configuration from '@feathersjs/configuration'
 import express, { json, errorHandler, notFound } from '@feathersjs/express'
 import distribution, { finalize } from '@kalisio/feathers-distributed'
-import { setupProviders } from './providers.js'
+import { createDistributedProviders, createOpenApiProviders } from './providers/index.js'
 import { setupMcpRoute } from './mcp.js'
 
 export async function createServer (config = {}, options = {}) {
@@ -20,9 +20,13 @@ export async function createServer (config = {}, options = {}) {
     transports: [new winston.transports.Console(app.get('logs').Console)]
   })
 
+  // Registry of the providers indexed by key, whatever their type
+  const providers = new Map()
+  app.set('providersRegistry', providers)
   // Providers are the commands services of applications discovered through distribution
-  const providersSetup = setupProviders(app, { logger: app.logger })
-  app.set('providersRegistry', providersSetup.providers)
+  const stopDistributedProviders = createDistributedProviders(app, providers)
+  // Providers can also be services described by an OpenAPI definition declared by configuration
+  createOpenApiProviders(app, providers)
   const distributionConfig = app.get('distribution')
   if (distributionConfig) app.configure(distribution(distributionConfig))
 
@@ -33,14 +37,15 @@ export async function createServer (config = {}, options = {}) {
 
   const apiPath = app.get('apiPath')
   app.get(`${apiPath}/healthcheck`, (request, response) => {
-    response.json({ providers: _.map(Array.from(providersSetup.providers.values()), provider => provider.getStatus()) })
+    response.json({ providers: _.map(Array.from(providers.values()), provider => provider.getStatus()) })
   })
   setupMcpRoute(app)
   app.use(notFound())
   app.use(errorHandler({ logger: app.logger }))
 
   app.teardown = async function () {
-    providersSetup.stop()
+    stopDistributedProviders()
+    providers.clear()
     if (distributionConfig) finalize(app)
     if (app.server) await new Promise(resolve => app.server.close(resolve))
   }

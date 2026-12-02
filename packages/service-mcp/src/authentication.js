@@ -3,7 +3,7 @@ import errors from '@feathersjs/errors'
 
 const { NotAuthenticated } = errors
 
-export function getBearerToken (authorizationHeader) {
+function getBearerToken (authorizationHeader) {
   const match = /^Bearer\s+(\S+)$/i.exec(_.toString(authorizationHeader))
   return _.get(match, '[1]', null)
 }

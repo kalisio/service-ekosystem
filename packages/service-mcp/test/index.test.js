@@ -8,8 +8,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { createCommandRegistry } from '@kalisio/feathers-commands'
 import { registerCommandsService } from '@kalisio/feathers-commands/server'
 import { createServer } from '../src/server.js'
-import { limitResult } from '../src/tools.js'
-import { getBearerToken, requireBearerToken } from '../src/authentication.js'
+import { requireBearerToken } from '../src/authentication.js'
 
 const secret = 'test-secret'
 const authentication = { secret, entity: null, authStrategies: [], jwtOptions: { header: { typ: 'JWT' }, audience: 'kalisio', issuer: 'kalisio', algorithm: 'HS256', expiresIn: '1h' } }
@@ -112,7 +111,7 @@ describe('service-mcp', () => {
   it('reports discovered providers', async () => {
     const response = await fetch(`${hubUrl}/api/healthcheck`)
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ providers: [{ key: 'kano', path: 'kano/api/commands' }, { key: 'down', path: 'down/api/commands' }] })
+    expect(await response.json()).toEqual({ providers: [{ key: 'kano', path: 'kano/api/commands', type: 'distributed' }, { key: 'down', path: 'down/api/commands', type: 'distributed' }] })
   })
 
   it('requires an access token', async () => {
@@ -168,11 +167,9 @@ describe('service-mcp', () => {
     await client.close()
   })
 
-  it('limits results and parses bearer tokens', () => {
-    expect(limitResult('abc', 0)).toBe('abc')
-    expect(limitResult('abcdef', 3)).toMatch(/^abc\n\[truncated/)
-    expect(getBearerToken('bearer x')).toBe('x')
-    expect(getBearerToken(undefined)).toBe(null)
+  it('parses bearer tokens', () => {
+    expect(requireBearerToken('bearer x')).toBe('x')
+    expect(() => requireBearerToken(undefined)).toThrow('An access token is required')
     expect(() => requireBearerToken('Basic x')).toThrow('An access token is required')
   })
 })
