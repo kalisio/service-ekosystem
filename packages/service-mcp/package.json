@@ -42,7 +42,6 @@
     "@feathersjs/errors": "catalog:",
     "@feathersjs/express": "catalog:",
     "@feathersjs/feathers": "catalog:",
-    "@kalisio/feathers-commands": "catalog:",
     "@kalisio/feathers-distributed": "catalog:",
     "@modelcontextprotocol/sdk": "catalog:",
     "compression": "catalog:",

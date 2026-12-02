@@ -249,9 +249,6 @@ catalogs:
     zlib:
       specifier: 1.0.5
       version: 1.0.5
-    zod:
-      specifier: 4.4.3
-      version: 4.4.3
 
 overrides:
   '@xmldom/xmldom@<0.8.4': '>=0.8.15 <0.9'
@@ -780,6 +777,52 @@ importers:
       winston-daily-rotate-file:
         specifier: 'catalog:'
         version: 4.7.1(winston@3.19.0)
+
+  packages/service-mcp:
+    dependencies:
+      '@feathersjs/configuration':
+        specifier: 'catalog:'
+        version: 5.0.50(typescript@6.0.3)
+      '@feathersjs/errors':
+        specifier: 'catalog:'
+        version: 5.0.50
+      '@feathersjs/express':
+        specifier: 'catalog:'
+        version: 5.0.50(typescript@6.0.3)
+      '@feathersjs/feathers':
+        specifier: 'catalog:'
+        version: 5.0.50
+      '@kalisio/feathers-distributed':
+        specifier: 'catalog:'
+        version: 3.1.0
+      '@modelcontextprotocol/sdk':
+        specifier: 'catalog:'
+        version: 1.29.0(zod@4.6.7)
+      compression:
+        specifier: 'catalog:'
+        version: 1.8.1
+      cors:
+        specifier: 'catalog:'
+        version: 2.8.6
+      debug:
+        specifier: 'catalog:'
+        version: 4.4.3
+      feathers-hooks-common:
+        specifier: 'catalog:'
+        version: 8.2.1(@feathersjs/feathers@5.0.50)
+      helmet:
+        specifier: 'catalog:'
+        version: 8.3.0
+      lodash:
+        specifier: 'catalog:'
+        version: 4.18.1
+      winston:
+        specifier: 'catalog:'
+        version: 3.19.0
+    devDependencies:
+      '@feathersjs/authentication':
+        specifier: 'catalog:'
+        version: 5.0.50(typescript@6.0.3)
 
   packages/service-trakkar:
     dependencies:
@@ -1784,10 +1827,6 @@ packages:
     resolution: {integrity: sha512-epvRvmX3hueMI0cWo5r26F1GACJn1fhl0Y/Z636jNxr9/MFaTh5/t2l/KK7pCBBqtLDQrxdf0c7eZ50GUgcT/A==}
     engines: {node: '>= 10'}
 
-  '@feathersjs/authentication@5.0.46':
-    resolution: {integrity: sha512-CupnZenY9DpgtGvZkODASwYCRla/MJMivW+W1QyAmayAq2o50A2Xt7a76y4BYjbQntYrKu3L4JsW2LVDZ1MdoQ==}
-    engines: {node: '>= 12'}
-
   '@feathersjs/authentication@5.0.50':
     resolution: {integrity: sha512-finvUR5Sz0CCa5iy8PDCbg8rcYEPqmiehb3bzDNmYqKUZn9t14npRgKv8ZbVUb/7lz2tGNd7jHCrUvmfbTubeg==}
     engines: {node: '>= 12'}
@@ -1883,10 +1922,6 @@ packages:
   '@feathersjs/transport-commons@4.5.19':
     resolution: {integrity: sha512-b3WrEdz2rdzGgG5a8nCOWmluttEZlXDjzh3bwIgLy4vosHGF3sHhAFs0wFmg+k437tj0+BWVeGvU9zqBC8xj0A==}
     engines: {node: '>= 10'}
-
-  '@feathersjs/transport-commons@5.0.46':
-    resolution: {integrity: sha512-Ezdz4yuK+A+kTQ7OWFVyoAFShrdlJ1iuelbXfYkK8zIdiw+huxwAHcOXUmtBdP1MYxsWnadJoyyvA4ZehzuJjQ==}
-    engines: {node: '>= 12'}
 
   '@feathersjs/transport-commons@5.0.50':
     resolution: {integrity: sha512-GCQneevIzzk6u3EDSfk4VXSm2/kNBQv9MU2aqmsNDeOV1VsPxn9/Qd4myHLQiXafHM8ZkASNNC19fM6d7tyiVQ==}
@@ -10769,7 +10804,7 @@ snapshots:
       cookie-session: 2.1.1
       grant: 5.4.24
       koa-session: 7.0.2
-      qs: 6.15.3
+      qs: 6.16.1
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -10804,22 +10839,6 @@ snapshots:
       uuid: 8.3.2
     transitivePeerDependencies:
       - supports-color
-
-  '@feathersjs/authentication@5.0.46(typescript@6.0.3)':
-    dependencies:
-      '@feathersjs/commons': 5.0.50
-      '@feathersjs/errors': 5.0.50
-      '@feathersjs/feathers': 5.0.50
-      '@feathersjs/hooks': 0.9.0
-      '@feathersjs/schema': 5.0.50(typescript@6.0.3)
-      '@feathersjs/transport-commons': 5.0.46
-      '@types/jsonwebtoken': 9.0.10
-      jsonwebtoken: 9.0.3
-      lodash: 4.18.1
-      long-timeout: 0.1.1
-      uuid: 11.1.0
-    transitivePeerDependencies:
-      - typescript
 
   '@feathersjs/authentication@5.0.50(typescript@6.0.3)':
     dependencies:
@@ -10918,7 +10937,7 @@ snapshots:
       '@feathersjs/commons': 5.0.50
       '@feathersjs/errors': 5.0.50
       '@feathersjs/feathers': 5.0.50
-      '@feathersjs/transport-commons': 5.0.46
+      '@feathersjs/transport-commons': 5.0.50
       '@koa/cors': 5.0.0
       '@types/koa': 3.0.3
       '@types/koa-qs': 2.0.5
@@ -10992,13 +11011,13 @@ snapshots:
   '@feathersjs/socketio-client@5.0.46':
     dependencies:
       '@feathersjs/feathers': 5.0.50
-      '@feathersjs/transport-commons': 5.0.46
+      '@feathersjs/transport-commons': 5.0.50
 
   '@feathersjs/socketio@5.0.44':
     dependencies:
       '@feathersjs/commons': 5.0.50
       '@feathersjs/feathers': 5.0.50
-      '@feathersjs/transport-commons': 5.0.46
+      '@feathersjs/transport-commons': 5.0.50
       socket.io: 4.8.3
     transitivePeerDependencies:
       - bufferutil
@@ -11025,14 +11044,6 @@ snapshots:
       radix-router: 3.0.1
     transitivePeerDependencies:
       - supports-color
-
-  '@feathersjs/transport-commons@5.0.46':
-    dependencies:
-      '@feathersjs/commons': 5.0.50
-      '@feathersjs/errors': 5.0.50
-      '@feathersjs/feathers': 5.0.50
-      encodeurl: 2.0.0
-      lodash: 4.18.1
 
   '@feathersjs/transport-commons@5.0.50':
     dependencies:
@@ -11827,7 +11838,7 @@ snapshots:
     dependencies:
       make-plural: 7.5.0
 
-  '@modelcontextprotocol/sdk@1.29.0(zod@4.4.3)':
+  '@modelcontextprotocol/sdk@1.29.0(zod@4.6.7)':
     dependencies:
       '@hono/node-server': 1.19.15(hono@4.12.32)
       ajv: 8.20.0
@@ -11844,8 +11855,8 @@ snapshots:
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
       raw-body: 3.0.2
-      zod: 4.4.3
-      zod-to-json-schema: 3.25.2(zod@4.4.3)
+      zod: 4.6.7
+      zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
@@ -13047,7 +13058,7 @@ snapshots:
 
   '@weacast/core@2.3.1(typescript@6.0.3)':
     dependencies:
-      '@feathersjs/authentication': 5.0.46(typescript@6.0.3)
+      '@feathersjs/authentication': 5.0.50(typescript@6.0.3)
       '@feathersjs/authentication-local': 5.0.46(typescript@6.0.3)
       '@feathersjs/authentication-oauth': 5.0.46(typescript@6.0.3)
       '@feathersjs/client': 5.0.46(typescript@6.0.3)
@@ -19842,9 +19853,9 @@ snapshots:
 
   zlib@1.0.5: {}
 
-  zod-to-json-schema@3.25.2(zod@4.4.3):
+  zod-to-json-schema@3.25.2(zod@4.6.7):
     dependencies:
-      zod: 4.4.3
+      zod: 4.6.7
 
   zod@3.25.76: {}
 
