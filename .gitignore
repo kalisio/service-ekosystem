@@ -62,6 +62,7 @@ docs/.vitepress/cache/
 
 # Local configurations
 local.cjs
+!packages/*/test/fixtures/**/local.cjs
 
 # PNPM hook
 .pnpmfile.cjs

@@ -59,8 +59,7 @@ flowchart LR
 | File | Responsibility |
 | --- | --- |
 | [`src/main.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/src/main.js) | Entry point — calls `createServer()` and exits on failure. |
-| [`src/server.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/src/server.js) | `createServer(config)` factory: builds the KDK app, configures distribution, loads the catalog, registers the services and starts listening. |
-| [`src/layers.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/src/layers.js) | `loadLayers` / `loadCategories` / `loadSublegends` — glob and evaluate the `config/**/*.cjs` files. |
+| [`src/server.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/src/server.js) | `createServer(config)` factory: builds the KDK app, configures distribution, creates the catalog from the `catalog` configuration, registers the services and starts listening. |
 | [`src/routes.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/src/routes.js) | Plain HTTP routes — currently the `healthcheck` endpoint. |
 | [`src/hooks.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/src/hooks.js) | Application-level Feathers hooks running for every service (empty for now). |
 | [`src/channels.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/src/channels.js) | Real-time event channels. |
@@ -81,16 +80,13 @@ On `createServer()` the service performs the following steps:
 sequenceDiagram
   participant S as createServer()
   participant DB as MongoDB
-  participant FS as config/*.cjs
   participant KDK as kdk-map-api
   participant D as feathers-distributed
   participant C as Consumer app
 
+  S->>S: load configuration, including catalog { layers, categories, sublegends }
   S->>D: configure(distribution(key: katalog))
   S->>DB: db.connect()
-  S->>FS: loadLayers / loadCategories / loadSublegends
-  FS-->>S: layers, categories, sublegends
-  S->>S: app.set('catalog', { layers, categories, sublegends })
   S->>KDK: createCatalogService()
   S->>KDK: createDefaultCatalogLayers()
   S->>KDK: createCatalogFeaturesServices()
@@ -114,7 +110,11 @@ each exporting a function that returns an array of definitions:
 
 ```
 config/
-├── default.cjs              # app + distribution configuration
+├── default.cjs              # app + distribution configuration, catalog: { layers, categories, sublegends }
+├── layers.cjs               # builds the layers from layers/**/*.cjs
+├── categories.cjs           # builds the categories from categories/**/*.cjs
+├── sublegends.cjs           # builds the sublegends from sublegends/**/*.cjs
+├── urls.cjs                 # map service URLs used as context, from the environment
 ├── layers/                  # 28 files grouped by theme
 │   ├── basemap/             # ign, osm, cesium, imagery, k2
 │   ├── weather/             # forecast, awc, weatherlink, meteofrance, meteoradar
@@ -131,12 +131,13 @@ config/
 └── sublegends/              # 11 files — extra legend entries
 ```
 
-The loaders glob every `*.cjs` file in the corresponding directory and call it with a
-**context** object so that endpoints can be templated from the environment:
+`layers.cjs`, `categories.cjs` and `sublegends.cjs` glob every `*.cjs` file in the corresponding
+directory with the loaders of `@kalisio/kdk-map-api` and call it with a **context** object so that
+endpoints can be templated from the environment (see `urls.cjs`):
 
 ```js
-// layers.js — context passed to each layer file
-const context = { wmtsUrl, tmsUrl, wmsUrl, wcsUrl, k2Url, s3Url, ...app.get('catalog') }
+// layers.cjs — context passed to each layer file
+module.exports = loadLayers(layerFiles, { wmtsUrl, tmsUrl, wmsUrl, wcsUrl, k2Url, s3Url })
 ```
 
 A layer file therefore looks like:
@@ -157,6 +158,37 @@ Categories receive the same context plus `domain`, and sublegends receive no con
 
 To add a new layer, drop a `*.cjs` file (or extend an existing one) under the relevant
 `config/layers/<theme>/` directory — it is picked up automatically on the next start.
+
+### Customizing the catalog
+
+As the catalog content is part of the configuration, a deployment can customize it with a
+`local.cjs` file (or any other file [node-config](https://github.com/node-config/node-config/wiki/Configuration-Files)
+loads after `default.cjs`) put in the `config/` directory. Require the definitions, change them and
+set them back in the `catalog` key. Arrays replace the default ones, so give the whole list:
+
+```js
+// config/local.cjs
+const _ = require('lodash')
+const categories = require('./categories.cjs')
+const layers = require('./layers.cjs')
+
+// Make NFP layers visible in the business category, with a different wording and icon
+const category = _.find(categories, { name: 'Categories.BUSINESS_LAYERS' })
+_.set(category, 'options.filter.tags', { $in: ['business', 'nfp'] })
+_.set(category, 'i18n.en.Categories.BUSINESS_LAYERS', 'Aeronautical data')
+_.set(category, 'icon', 'las la-plane')
+
+module.exports = {
+  catalog: {
+    categories,
+    // Add a layer of your own
+    layers: layers.concat([{ name: 'Layers.MY_LAYER', type: 'OverlayLayer', /* … */ }])
+  }
+}
+```
+
+Layers are written to MongoDB on startup, replacing the stored definition of a layer with the same
+name, whereas categories and sublegends are served from memory.
 
 ## Installation
 
@@ -322,11 +354,14 @@ instance (see [`config/test.json`](https://github.com/kalisio/service-ekosystem/
 pnpm test     # vitest run --coverage
 ```
 
-Three suites are provided:
+Four suites are provided:
 
 - [`test/app.test.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/test/app.test.js) —
   boots the server and checks that unknown routes return a 404 JSON error and that the
   `catalog` service is populated with layers on startup.
+- [`test/catalog-config.test.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/test/catalog-config.test.js) —
+  checks that the catalog is built from the definition files, that a `local.cjs` can customize it
+  and that the server serves the configured catalog.
 - [`test/healthcheck.test.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/test/healthcheck.test.js) —
   checks the `healthcheck` endpoint, including the `buildNumber` added when `BUILD_NUMBER` is set.
 - [`test/distribution.test.js`](https://github.com/kalisio/service-ekosystem/blob/master/packages/service-katalog/test/distribution.test.js) —
@@ -334,7 +369,7 @@ Three suites are provided:
   layer/category/sublegend queries, full CRUD via distribution, and that a consumer with
   the wrong key cannot discover the services.
 
-The first two boot the server with `createServer({ port: 0, distribution: false })`, so they need
+The application, catalog configuration and healthcheck suites boot the server with `createServer({ port: 0, distribution: false })`, so they need
 MongoDB but no free fixed port and no distribution bus.
 
 ## License

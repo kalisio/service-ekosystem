@@ -7,7 +7,6 @@ import hooks from './hooks.js'
 import channels from './channels.js'
 import routes from './routes.js'
 import middlewares from './middlewares.js'
-import { loadLayers, loadCategories, loadSublegends } from './layers.js'
 
 export async function createServer (config = {}) {
   const app = createApplication(config)
@@ -33,13 +32,7 @@ export async function createServer (config = {}) {
 
   await app.db.connect()
 
-  // The catalog content is built from the configuration files
-  const layers = await loadLayers(app)
-  const categories = await loadCategories(app)
-  const sublegends = await loadSublegends(app)
-  app.set('catalog', { ...app.get('catalog'), layers, categories, sublegends })
-
-  // Setup services
+  // Setup services, the catalog content comes from the catalog configuration (see config/default.cjs)
   await createCatalogService.call(app)
   await createDefaultCatalogLayers.call(app)
   await createCatalogFeaturesServices.call(app)

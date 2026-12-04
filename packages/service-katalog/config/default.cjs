@@ -2,6 +2,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 const winston = require('winston')
 const express = require('@feathersjs/express')
+const layers = require('./layers.cjs')
+const categories = require('./categories.cjs')
+const sublegends = require('./sublegends.cjs')
 
 const host = process.env.HOSTNAME || 'localhost'
 const port = process.env.PORT || 8187
@@ -39,6 +42,12 @@ module.exports = {
   paginate: {
     default: 10,
     max: 50
+  },
+  // Catalog content built from the definition files, it can be customized in a local.cjs config file
+  catalog: {
+    layers,
+    categories,
+    sublegends
   },
   db: {
     adapter: 'mongodb',
