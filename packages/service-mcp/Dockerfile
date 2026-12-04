@@ -34,6 +34,6 @@ RUN ln -s /app/packages/service-mcp /mcp
 
 USER node
 WORKDIR /mcp
-EXPOSE 8187
+EXPOSE 8188
 
 CMD ["node", "src/main.js"]

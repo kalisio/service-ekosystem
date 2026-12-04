@@ -16,6 +16,39 @@ For each request the hub:
 
 The hub keeps no command, neither verifies access tokens nor manages permissions, which are left to applications and services.
 
+## Usage
+
+The hub serves the MCP endpoint on `POST /mcp`, eg `http://localhost:8188/mcp` when running it locally with `pnpm dev` from the package folder, the providers being set up by the [environment variables](#configuration), eg `KFS_URL`.
+
+Any MCP client supporting the Streamable HTTP transport can connect to it, as long as it can send a bearer access token in the `Authorization` header: the hub does not implement the MCP OAuth flow, it simply forwards the token to applications and services. The token is usually the access token of the user in the Kalisio application, eg the JWT stored in the local storage of the browser after login, under the key set by `apiJwt` in the application configuration (`feathers-jwt` by default). Tools are then the ones this user is allowed to use, prefixed by the provider key, eg `kano_showLayer` or `kfs_getFeatures`.
+
+With [Claude Code](https://docs.claude.com/en/docs/claude-code/mcp), add the hub as an HTTP server:
+
+```bash
+claude mcp add --transport http planet http://localhost:8188/mcp --header "Authorization: Bearer $KALISIO_PLANET_JWT"
+```
+
+The server is added to the local scope by default, ie the current project for yourself only, use `--scope user` to make it available in all your projects. To share it with a team instead, declare it in the `.mcp.json` file of a project, the token being read from an environment variable of each user so that it is not stored in the repository:
+
+```json
+{
+  "mcpServers": {
+    "planet": {
+      "type": "http",
+      "url": "http://localhost:8188/mcp",
+      "headers": {
+        "Authorization": "Bearer ${KALISIO_PLANET_JWT}"
+      }
+    }
+  }
+}
+```
+
+Run `claude mcp list` or the `/mcp` command in Claude Code to check the connection, tools being available as `mcp__planet__<tool>`, eg `mcp__planet__kfs_getFeatures`.
+
+> [!TIP]
+> Access tokens expire: when tools fail with an authentication error, get a new token and update the header, eg by removing the server with `claude mcp remove planet` and adding it again, or by restarting Claude Code after updating the environment variable used in `.mcp.json`.
+
 ## OpenAPI providers
 
 OpenAPI providers are declared under `providers.OpenApi` in the configuration, keyed by the provider key, similarly to the proxies of [service-geokoder](../service-geokoder/). If a value is false-ish the provider won't be instanciated, otherwise it holds the provider options:
@@ -60,7 +93,7 @@ The definition is loaded on first use, ie the first `tools/list` or `tools/call`
 
 | Variable | Description | Default |
 |---|---|---|
-| `PORT` | Port of the hub | `8187` |
+| `PORT` | Port of the hub | `8188` |
 | `DISTRIBUTION_TIMEOUT` | Timeout of remote commands service calls in ms | `30000` |
 | `MAX_RESULT_LENGTH` | Maximum number of characters of a tool result | `100000` |
 | `KFS_URL` | Base URL of [service-kfs](../service-kfs/), eg `https://api.kalisio.com/kfs`, declaring the `kfs` OpenAPI provider when set | - |
