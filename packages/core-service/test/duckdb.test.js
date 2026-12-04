@@ -119,6 +119,13 @@ describe('core-service:providers:duckdb', () => {
     expect(await createDuckDBProvider({})).toBeNull()
   })
 
+  it('creates a duckdb provider with a minimal configuration', async () => {
+    const minimal = await createDuckDBProvider({ config: {} })
+    expect(minimal).toBeTruthy()
+    expect(minimal.capabilities({ operation: 'forward' })).toEqual([])
+    await minimal.close()
+  })
+
   it('creates a duckdb provider', () => {
     expect(provider).toBeTruthy()
     expect(provider.name).toBe('DuckDB')

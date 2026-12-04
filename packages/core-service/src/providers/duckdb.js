@@ -144,7 +144,7 @@ function indentSql (lines, indent) {
 export async function createDuckDBProvider ({ config, app = {} }) {
   if (!config) return null
   // Make sure we deal with plain objects and not node-config ones
-  const { settings, s3, datasets: datasetsConfig = {} } = _.cloneDeep(config)
+  const { settings = {}, s3, datasets: datasetsConfig = {} } = _.cloneDeep(config)
 
   const instance = await DuckDBInstance.create(':memory:')
   // Extensions and secrets are bound to the instance so that we setup them once
