@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { describe, it, beforeAll, afterAll, expect } from 'vitest'
-import { DuckDBInstance } from '@duckdb/node-api'
+import { describe, it, beforeAll, afterAll, afterEach, expect, vi } from 'vitest'
+import { DuckDBInstance, DuckDBConnection } from '@duckdb/node-api'
 import {
   createDuckDBProvider,
   createS3SecretStatement,
@@ -252,6 +252,65 @@ describe('core-service:providers:duckdb', () => {
       }
       expect(await provider.intersect({ ...options, profile: 'explain' })).toEqual([])
       expect(await provider.intersect({ ...options, profile: 'analyze' })).toEqual([])
+    })
+  })
+
+  describe('connections', () => {
+    let opened, closed
+
+    beforeAll(() => {
+      opened = 0
+      closed = 0
+      const connect = DuckDBInstance.prototype.connect
+      vi.spyOn(DuckDBInstance.prototype, 'connect').mockImplementation(async function () {
+        opened++
+        return connect.call(this)
+      })
+      const closeSync = DuckDBConnection.prototype.closeSync
+      vi.spyOn(DuckDBConnection.prototype, 'closeSync').mockImplementation(function () {
+        closed++
+        return closeSync.call(this)
+      })
+    })
+
+    afterEach(() => {
+      opened = 0
+      closed = 0
+    })
+
+    afterAll(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('releases connections after successful queries', async () => {
+      await provider.forwardGeocode({ search: 'alpha' })
+      await provider.reverseGeocode({ lat: 1, lon: 1 })
+      await provider.intersect({ output: { source: 'squares' }, overlay: { type: 'geometry', value: polygon(0.5, 0.5, 1, 1) } })
+      expect(opened).toBeGreaterThan(0)
+      expect(closed).toBe(opened)
+    })
+
+    it('releases connections after failed queries', async () => {
+      const broken = await createDuckDBProvider({
+        config: { datasets: { missing: { url: path.join(dataDir, 'missing.parquet'), geometry: 'geom', properties: ['name'], geocode: 'name' } } }
+      })
+      try {
+        opened = 0
+        closed = 0
+        expect(await broken.forwardGeocode({ search: 'alpha' })).toEqual([])
+        expect(await broken.reverseGeocode({ lat: 1, lon: 1 })).toEqual([])
+        await expect(broken.intersect({ output: { source: 'missing' }, overlay: { type: 'geometry', value: polygon(0, 0, 1, 1) } })).rejects.toThrow()
+        expect(opened).toBe(3)
+        expect(closed).toBe(opened)
+      } finally {
+        await broken.close()
+      }
+    })
+
+    it('releases the setup connection when initialization fails', async () => {
+      await expect(createDuckDBProvider({ config: { settings: { unknown_setting: 1 } } })).rejects.toThrow()
+      expect(opened).toBe(1)
+      expect(closed).toBe(opened)
     })
   })
 })

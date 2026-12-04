@@ -156,9 +156,26 @@ export async function createDuckDBProvider ({ config, app = {} }) {
   // Now that extensions have been loaded, apply settings, some might depend on extensions
   sql.push(...Object.entries(settings).map(([key, value]) => `SET ${key} = '${String(value)}';`))
   debug(`Initializing DuckDB using:\n${indentSql(sql, 2).join('\n')}`)
-  await connection.run(sql.join('\n'))
-  if (s3) await connection.run(createS3SecretStatement(s3))
-  connection.closeSync()
+  try {
+    await connection.run(sql.join('\n'))
+    if (s3) await connection.run(createS3SecretStatement(s3))
+  } catch (error) {
+    instance.closeSync()
+    throw error
+  } finally {
+    connection.closeSync()
+  }
+
+  // One connection per query so that queries can run concurrently, always released
+  async function runQuery (sql, params) {
+    const connection = await instance.connect()
+    try {
+      const reader = await connection.runAndReadAll(sql, params)
+      return reader.getRowObjects()
+    } finally {
+      connection.closeSync()
+    }
+  }
 
   const datasets = _.map(datasetsConfig, (dataset, name) => ({ geometry: 'geometry', ...dataset, name }))
   debug(`DuckDB provider: found ${datasets.length} datasets`, _.map(datasets, 'name'))
@@ -201,18 +218,12 @@ export async function createDuckDBProvider ({ config, app = {} }) {
       const fullSql = sql.join('\n')
       debug(fullSql)
 
-      // One connection per query so that queries can run concurrently
-      const connection = await instance.connect()
-      try {
-        const reader = await connection.runAndReadAll(fullSql, params)
-        if (profile) {
-          debug(reader.getRowObjects().map(row => row.explain_value).join(''))
-          return []
-        }
-        return reader.getRowObjects().map(row => ({ feature: toFeature(row), source: output.source }))
-      } finally {
-        connection.closeSync()
+      const rows = await runQuery(fullSql, params)
+      if (profile) {
+        debug(rows.map(row => row.explain_value).join(''))
+        return []
       }
+      return rows.map(row => ({ feature: toFeature(row), source: output.source }))
     },
 
     async close () {
@@ -234,9 +245,8 @@ export async function createDuckDBProvider ({ config, app = {} }) {
           const { sql, params } = getForwardGeocodeQuery(source.dataset, search)
           const finalSql = sql.join('\n')
           debug(finalSql)
-          const connection = await instance.connect()
-          const reader = await connection.runAndReadAll(finalSql, params)
-          return reader.getRowObjects().map(row => ({
+          const rows = await runQuery(finalSql, params)
+          return rows.map(row => ({
             source: source.name,
             match: row[source.dataset.geocode],
             matchProp: source.dataset.geocode,
@@ -266,9 +276,8 @@ export async function createDuckDBProvider ({ config, app = {} }) {
           const { sql, params } = getReverseGeocodeQuery(source.dataset, lat, lon)
           const finalSql = sql.join('\n')
           debug(finalSql)
-          const connection = await instance.connect()
-          const reader = await connection.runAndReadAll(finalSql, params)
-          return reader.getRowObjects().map(row => ({
+          const rows = await runQuery(finalSql, params)
+          return rows.map(row => ({
             source: source.name,
             feature: toFeature(row)
           }))
