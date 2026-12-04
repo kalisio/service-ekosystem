@@ -85,7 +85,19 @@ export IMAGE_TAG
 export NODE_VERSION="$NODE_VER"
 export DEBIAN_VERSION="$DEBIAN_VER"
 
+# As in apps, the kli file is copied in the workspace where the containers built from it
+# use it to install & link modules. Only on the main branch, as in setup_workspace.sh:
+# release tags and other branches install dependencies from the catalog.
+rm -f "$WORKSPACE_DIR/kli.js"
+if [ -z "$(get_git_tag "$ROOT_DIR")" ] && [ "$(get_git_branch "$ROOT_DIR")" = "$MAIN_BRANCH" ]; then
+    KLI_FILE="$WORKSPACE_DIR/development/workspaces/services/service-ekosystem/dev/service-ekosystem.js"
+    cp "$KLI_FILE" "$WORKSPACE_DIR/kli.js"
+    echo "Will use kli file $KLI_FILE to install and link modules ..."
+fi
+
 pnpm $FILTER --workspace-concurrency=1 run "/^build/"
+
+rm -f "$WORKSPACE_DIR/kli.js"
 
 end_group "Building images ..."
 
