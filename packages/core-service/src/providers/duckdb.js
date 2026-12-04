@@ -249,7 +249,7 @@ export async function createDuckDBProvider ({ config, app = {} }) {
           return rows.map(row => ({
             source: source.name,
             match: row[source.dataset.geocode],
-            matchProp: source.dataset.geocode,
+            matchProp: 'properties.' + source.dataset.geocode,
             feature: toFeature(row)
           }))
         })())
