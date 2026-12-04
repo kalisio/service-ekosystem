@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import {
   createKanoProvider,
   createOpenDataFranceProvider,
@@ -17,7 +18,7 @@ export const Providers = {
       createOpenStreetMapProvider(app),
       createMBTilesProvider(app),
       createGeokoderProvider(app),
-      createDuckDBProvider(app)
+      createDuckDBProvider({ config: _.get(app.get('providers'), 'DuckDB'), app })
     ])
     results.forEach((result) => {
       if (result.status !== 'fulfilled') {
@@ -28,6 +29,10 @@ export const Providers = {
     })
   },
   get (app) {
-    return app.providers
+    return app.providers || []
+  },
+  async close (app) {
+    await Promise.allSettled(Providers.get(app).filter(provider => typeof provider.close === 'function').map(provider => provider.close()))
+    app.providers = []
   }
 }

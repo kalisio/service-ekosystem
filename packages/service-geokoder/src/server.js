@@ -109,8 +109,9 @@ export async function createServer (config = {}) {
     app.logger.info('Configuring HTTP server at port ' + port.toString())
     server = await app.listen(port)
   }
-  server.on('close', () => {
+  server.on('close', async () => {
     if (distributionConfig) finalize(app)
+    await Providers.close(app)
   })
   server.app = app
   server.app.logger.info('Server started listening')

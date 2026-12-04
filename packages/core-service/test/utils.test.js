@@ -1,4 +1,5 @@
 import { cql2sql } from '../src/utils.cql.js'
+import { filterSource, filterSources, quoteIdentifier, quoteLiteral } from '../src/utils.js'
 import { describe, it, expect } from 'vitest'
 
 describe('core-service:utils:cql2sql', () => {
@@ -382,5 +383,29 @@ describe('core-service:utils:cql2sql', () => {
       expect(result.params.length).toBe(2)
       expect(result.params).toEqual(['John', 18])
     })
+  })
+})
+
+describe('core-service:utils', () => {
+  it('filters sources', () => {
+    const sources = [{ name: 'communes' }, { name: 'departements' }, { name: 'zones/inondables' }]
+    expect(filterSources(sources)).toHaveLength(3)
+    expect(filterSources(sources, '*')).toHaveLength(3)
+    expect(filterSources(sources, 'comm*')).toEqual([{ name: 'communes' }])
+    expect(filterSources(sources, '{communes,departements}')).toHaveLength(2)
+    expect(filterSources(sources, 'zones/*')).toEqual([{ name: 'zones/inondables' }])
+    expect(filterSources(sources, 'unknown')).toEqual([])
+  })
+
+  it('filters a source name', () => {
+    expect(filterSource('duckdb:communes')).toBe(true)
+    expect(filterSource('duckdb:communes', 'duckdb:*')).toBe(true)
+    expect(filterSource('duckdb:communes', 'other:*')).toBe(false)
+  })
+
+  it('quotes SQL', () => {
+    expect(quoteIdentifier('na"me')).toBe('"na""me"')
+    expect(quoteIdentifier(42)).toBe('"42"')
+    expect(quoteLiteral("s3://b/l'x.parquet")).toBe("'s3://b/l''x.parquet'")
   })
 })
