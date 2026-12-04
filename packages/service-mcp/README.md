@@ -65,6 +65,8 @@ The definition is loaded on first use, ie the first `tools/list` or `tools/call`
 | `MAX_RESULT_LENGTH` | Maximum number of characters of a tool result | `100000` |
 | `KFS_URL` | Base URL of [service-kfs](../service-kfs/), eg `https://api.kalisio.com/kfs`, declaring the `kfs` OpenAPI provider when set | - |
 | `KFS_TOKEN` | Service token of the `kfs` OpenAPI provider sent as `jwt` query parameter instead of the caller token, if any | - |
+| `KAZARR_URL` | Base URL of [kazarr](https://github.com/kalisio/kazarr), eg `https://api.kalisio.com/kazarr`, declaring the `kazarr` OpenAPI provider when set | - |
+| `KAZARR_TOKEN` | Service token of the `kazarr` OpenAPI provider sent as `jwt` query parameter instead of the caller token, if any | - |
 
 Distribution can also be configured with the usual feathers-distributed environment variables, eg `PUBLICATION_DELAY`.
 

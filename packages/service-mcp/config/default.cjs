@@ -43,6 +43,14 @@ module.exports = {
         // Use the service token if any, otherwise the token of the caller
         forwardToken: !process.env.KFS_TOKEN,
         query: process.env.KFS_TOKEN ? { jwt: process.env.KFS_TOKEN } : {}
+      },
+      kazarr: process.env.KAZARR_URL && {
+        url: process.env.KAZARR_URL,
+        // Served by FastAPI
+        definition: '/openapi.json',
+        // Use the service token if any, otherwise the token of the caller
+        forwardToken: !process.env.KAZARR_TOKEN,
+        query: process.env.KAZARR_TOKEN ? { jwt: process.env.KAZARR_TOKEN } : {}
       }
       // Other: { url: 'https://some.url/api', definition: '/openapi.json', include: ['search'], forwardToken: false, headers: { Authorization: 'Bearer eyblablabla' } }
     }
