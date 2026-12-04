@@ -25,6 +25,8 @@ COPY . /opt/kalisio
 
 # No .git folder in the context, no need for git hooks
 ENV SKIP_HUSKY=1
+# kli installs the whole workspace, do not download browsers for packages using puppeteer (as in apps)
+ENV PUPPETEER_SKIP_DOWNLOAD=true
 
 # Use the pnpm version required by the monorepo (packageManager field)
 RUN npm install -g pnpm@$(node -p "require('/opt/kalisio/service-ekosystem/package.json').packageManager.split('@')[1]")
