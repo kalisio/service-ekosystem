@@ -1,7 +1,7 @@
 const winston = require('winston')
 const commonHooks = require('feathers-hooks-common')
 
-const port = process.env.PORT || 8188
+const port = process.env.PORT || 8080
 const apiPath = process.env.API_PREFIX || '/api'
 
 module.exports = {
