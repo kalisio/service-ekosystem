@@ -1,0 +1,23 @@
+# This is the dockerignore used by Dockerfile, it filters out
+# everything we don't want in the 'COPY . /opt/kalisio' step where
+# '.' is the workspace folder (cf. app.Dockerfile.dockerignore in kano).
+# Since we expect the workspace to be clean, we don't allowlist
+# specific folders, we copy everything but the following :
+
+# Ignore all these
+*/docs
+*/coverage
+*/test
+*/packages/*/test
+**/logs
+development
+**/node_modules
+**/dist
+**/.pnpmfile.cjs
+**/npm-debug.log
+**/*Dockerfile
+**/docker-compose*
+**/*dockerignore
+**/.git
+**/.github
+**/.gitignore

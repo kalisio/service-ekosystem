@@ -5,8 +5,9 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "DOCKER_BUILDKIT=1 docker build -t service-trakkar:${TAG:-latest} -f ./Dockerfile ../..",
+    "build": "DOCKER_BUILDKIT=1 docker build -t service-trakkar:${TAG:-latest} --build-arg NODE_VERSION=${NODE_VERSION:-24} --build-arg DEBIAN_VERSION=${DEBIAN_VERSION:-bookworm} -f ./Dockerfile ../../..",
     "dev": "node --watch src/index.js",
+    "prod": "NODE_ENV=production node --conditions=development src/index.js",
     "lint": "standard --fix",
     "test": "vitest run --coverage"
   },

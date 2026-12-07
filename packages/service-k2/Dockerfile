@@ -1,31 +1,52 @@
-ARG NODE_VERSION=20
+ARG NODE_VERSION=24
 ARG DEBIAN_VERSION=bookworm
 
+# As in apps (eg. kano), the build context is the workspace directory, ie. the parent of
+# service-ekosystem. When the CI script (scripts/build_package.sh) has copied a kli file
+# as 'kli.js' in the workspace, it is used to install & link cross-ekosystem dependencies
+# (feathers-distributed, kdk-*-api ...) to the cloned sources. Otherwise dependencies are
+# installed from their published catalog version.
+
+## Use a builder
+##
+
 FROM node:${NODE_VERSION}-${DEBIAN_VERSION}-slim AS builder
+LABEL maintainer="Kalisio <contact@kalisio.xyz>"
 
-WORKDIR /app
+# git is required to pull some node packages from github,
+# python3/make/g++ to compile native modules
+RUN DEBIAN_FRONTEND=noninteractive && \
+  apt-get update && \
+  apt-get --no-install-recommends --yes install \
+    ca-certificates git python3 make g++ && \
+  rm -rf /var/lib/apt/lists/*
 
-RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
+COPY . /opt/kalisio
 
-# Outils de compilation pour les modules natifs
-RUN apt-get update && apt-get install -y --no-install-recommends \
-  python3 make g++ \
-  && rm -rf /var/lib/apt/lists/*
+# No .git folder in the context, no need for git hooks
+ENV SKIP_HUSKY=1
+# kli installs the whole workspace, do not download browsers for packages using puppeteer (as in apps)
+ENV PUPPETEER_SKIP_DOWNLOAD=true
 
-COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
-COPY packages/service-k2/package.json ./packages/service-k2/
+# Use the pnpm version required by the monorepo (packageManager field)
+RUN npm install -g pnpm@$(node -p "require('/opt/kalisio/service-ekosystem/package.json').packageManager.split('@')[1]")
 
-ENV NODE_ENV=production
+# With kli: install & link the workspace. Without kli: install the service only, from the catalog.
+WORKDIR /opt/kalisio
+RUN \
+  if [ -f /opt/kalisio/kli.js ]; then \
+    (cd /opt/kalisio/meta-ekosystem && pnpm install) && \
+    node /opt/kalisio/meta-ekosystem/packages/meta-cli/bin/kli.js /opt/kalisio/kli.js --install --fail-on-error --production && \
+    rm -fR /opt/kalisio/meta-ekosystem /opt/kalisio/kli.js; \
+  else \
+    cd /opt/kalisio/service-ekosystem && \
+    NODE_ENV=production pnpm install --frozen-lockfile --filter @kalisio/service-k2 --ignore-scripts --prod && \
+    pnpm --filter @kalisio/service-k2 rebuild sqlite3; \
+  fi
 
-RUN pnpm install \
-  --frozen-lockfile \
-  --filter @kalisio/service-k2 \
-  --ignore-scripts \
-  --prod
 
-RUN pnpm --filter @kalisio/service-k2 rebuild sqlite3
-
-COPY packages/service-k2/src ./packages/service-k2/src
+## Copy to final container
+##
 
 FROM node:${NODE_VERSION}-${DEBIAN_VERSION}-slim
 LABEL maintainer="Kalisio <contact@kalisio.xyz>"
@@ -35,11 +56,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   gdal-bin \
   && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder --chown=node:node /app /app
-RUN ln -s /app/packages/service-k2 /k2
+ENV NODE_ENV=production
+
+COPY --from=builder --chown=node:node /opt/kalisio /opt/kalisio
+RUN npm install -g pnpm@$(node -p "require('/opt/kalisio/service-ekosystem/package.json').packageManager.split('@')[1]")
+RUN ln -s /opt/kalisio/service-ekosystem/packages/service-k2 /k2
 
 USER node
 WORKDIR /k2
 EXPOSE 8080
 
-CMD ["node", "src/main.js"]
+CMD [ "pnpm", "prod" ]
