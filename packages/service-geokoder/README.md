@@ -10,7 +10,7 @@ Detailed documentation is available at the following [link](https://kalisio.gith
 
 ## License
 
-Licensed under the [MIT license](LICENSE).
+Licensed under the [MIT license](LICENSE.md).
 
 Copyright (c) 2023-present [Kalisio](https://kalisio.com)
 

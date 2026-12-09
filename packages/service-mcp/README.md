@@ -2,111 +2,22 @@
 
 _Kalisio MCP hub exposing the commands of applications and services as MCP tools_
 
-The hub serves a single MCP endpoint (Streamable HTTP, stateless) aggregating **providers**, each one being a commands service of `@kalisio/feathers-commands` whose key prefixes the names of its tools:
+---
 
-- a **distributed provider** is a Kalisio application distributing its commands service, eg `api/commands`, through [feathers-distributed](https://github.com/kalisio/feathers-ekosystem/tree/master/packages/feathers-distributed). Discovered commands services are registered under the key of their application, eg `kano/api/commands`,
-- an **OpenAPI provider** is a service described by an [OpenAPI](https://spec.openapis.org/oas/v3.0.3) definition, eg [service-kfs](../service-kfs/), declared by configuration. The hub creates a commands service whose commands are the operations of the service, eg `kfs_getFeatures`.
+## Documentation
 
-For each request the hub:
-
-1. requires a bearer access token, otherwise answers 401 so that MCP clients authenticate,
-2. on `tools/list`, asks each application for the commands of the caller (`find` on its commands service with the caller token as `params.authentication`), so that the application filters them with its own permissions,
-3. on `tools/call`, routes the call to the application decoded from the tool name, eg `kano_showLayer` is the `showLayer` command of kano, then executes it through the remote commands service with the caller token, so that the application validates the input, authenticates and authorises the call with its own rules,
-4. truncates large results and writes an audit log entry.
-
-The hub keeps no command, neither verifies access tokens nor manages permissions, which are left to applications and services.
-
-## Usage
-
-The hub serves the MCP endpoint on `POST /mcp`, eg `http://localhost:8080/mcp` when running it locally with `pnpm dev` from the package folder, the providers being set up by the [environment variables](#configuration), eg `KFS_URL`.
-
-Any MCP client supporting the Streamable HTTP transport can connect to it, as long as it can send a bearer access token in the `Authorization` header: the hub does not implement the MCP OAuth flow, it simply forwards the token to applications and services. The token is usually the access token of the user in the Kalisio application, eg the JWT stored in the local storage of the browser after login, under the key set by `apiJwt` in the application configuration (`feathers-jwt` by default). Tools are then the ones this user is allowed to use, prefixed by the provider key, eg `kano_showLayer` or `kfs_getFeatures`.
-
-With [Claude Code](https://docs.claude.com/en/docs/claude-code/mcp), add the hub as an HTTP server:
-
-```bash
-claude mcp add --transport http planet http://localhost:8080/mcp --header "Authorization: Bearer $KALISIO_PLANET_JWT"
-```
-
-The server is added to the local scope by default, ie the current project for yourself only, use `--scope user` to make it available in all your projects. To share it with a team instead, declare it in the `.mcp.json` file of a project, the token being read from an environment variable of each user so that it is not stored in the repository:
-
-```json
-{
-  "mcpServers": {
-    "planet": {
-      "type": "http",
-      "url": "http://localhost:8080/mcp",
-      "headers": {
-        "Authorization": "Bearer ${KALISIO_PLANET_JWT}"
-      }
-    }
-  }
-}
-```
-
-Run `claude mcp list` or the `/mcp` command in Claude Code to check the connection, tools being available as `mcp__planet__<tool>`, eg `mcp__planet__kfs_getFeatures`.
-
-> [!TIP]
-> Access tokens expire: when tools fail with an authentication error, get a new token and update the header, eg by removing the server with `claude mcp remove planet` and adding it again, or by restarting Claude Code after updating the environment variable used in `.mcp.json`.
-
-## OpenAPI providers
-
-OpenAPI providers are declared under `providers.OpenApi` in the configuration, keyed by the provider key, similarly to the proxies of [service-geokoder](../service-geokoder/). If a value is false-ish the provider won't be instanciated, otherwise it holds the provider options:
-
-```js
-module.exports = {
-  providers: {
-    OpenApi: {
-      kfs: {
-        // Base URL of the service
-        url: 'https://api.kalisio.com/kfs',
-        // Path of the OpenAPI definition, defaults to /definition as in Kalisio services
-        definition: '/definition',
-        // IDs of the operations to include and/or exclude, all of them by default
-        include: ['describeCollections', 'getFeatures', 'getApiDefinition'],
-        exclude: ['getApiDefinition'],
-        // Forward the access token of the caller as bearer token, true by default
-        forwardToken: false,
-        // Added to requests, eg a service token as query parameter or as bearer token
-        query: { jwt: 'service-token' },
-        headers: {}
-      }
-    }
-  }
-}
-```
-
-Commands are created with the OpenAPI utilities of [feathers-commands](https://kalisio.github.io/feathers-ekosystem/packages/feathers-commands), each operation becoming a command named after its operation ID, eg `kfs_getFeatures`:
-
-- its description is made of the summary and the description of the operation,
-- its effects depend on the HTTP method, `GET` being `read`, `DELETE` being `destructive` and other methods `write`,
-- its input holds the parameters of the operation named after them, plus a `body` property for a JSON request body,
-- query parameters use the form style, eg an array `bbox` not exploded is sent as `bbox=1,2,3,4` and an object `properties` as `status=active&country=FR`,
-- an HTTP error of the service is mapped to the matching Feathers error, eg `NotFound`.
-
-The definition is loaded on first use, ie the first `tools/list` or `tools/call`, with the same authentication as operations, as it might require the access token of a caller and the service might not be available when the hub starts. It is assumed to be static so that it is not loaded again, unless loading failed.
-
-> [!WARNING]
-> The access token of the caller is forwarded to the service by default, only declare services trusted with it, otherwise set `forwardToken` to `false` and use a service token.
-
-## Configuration
-
-| Variable | Description | Default |
-|---|---|---|
-| `PORT` | Port of the hub | `8080` |
-| `DISTRIBUTION_TIMEOUT` | Timeout of remote commands service calls in ms | `30000` |
-| `MAX_RESULT_LENGTH` | Maximum number of characters of a tool result | `100000` |
-| `KFS_URL` | Base URL of [service-kfs](../service-kfs/), eg `https://api.kalisio.com/kfs`, declaring the `kfs` OpenAPI provider when set | - |
-| `KFS_TOKEN` | Service token of the `kfs` OpenAPI provider sent as `jwt` query parameter instead of the caller token, if any | - |
-| `KAZARR_URL` | Base URL of [kazarr](https://github.com/kalisio/kazarr), eg `https://api.kalisio.com/kazarr`, declaring the `kazarr` OpenAPI provider when set | - |
-| `KAZARR_TOKEN` | Service token of the `kazarr` OpenAPI provider sent as `jwt` query parameter instead of the caller token, if any | - |
-
-Distribution can also be configured with the usual feathers-distributed environment variables, eg `PUBLICATION_DELAY`.
-
-`GET /healthcheck` lists the providers with their type, `distributed` or `openapi`.
+Detailed documentation is available at the following [link](https://kalisio.github.io/service-ekosystem/packages/service-mcp).
 
 ## License
 
 Licensed under the [MIT license](LICENSE.md).
 
-Copyright (c) 2026-present [KALISIO](https://github.com/kalisio)
+Copyright (c) 2026-present [Kalisio](https://kalisio.com)
+
+<a href="https://kalisio.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://kalisio.github.io/kalisioscope/kalisio/kalisio-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://kalisio.github.io/kalisioscope/kalisio/kalisio-logo-light.svg">
+    <img alt="Kalisio" src="https://kalisio.github.io/kalisioscope/kalisio/kalisio-logo-light.svg" height="96">
+  </picture>
+</a>

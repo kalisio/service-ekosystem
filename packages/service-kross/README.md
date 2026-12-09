@@ -10,7 +10,7 @@ Refer to the [documentation](https://github.com/kalisio/service-ekosystem)
 
 ## License
 
-Licensed under the [MIT license](LICENSE).
+Licensed under the [MIT license](LICENSE.md).
 
 Copyright (c) 2026-present [KALISIO](https://github.com/kalisio)
 
