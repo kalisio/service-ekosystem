@@ -2,7 +2,7 @@ import _ from 'lodash'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import { requireBearerToken } from './authentication.js'
+import { requireCallerTokens } from './authentication.js'
 import { listCallerToolDefinitions, callTool } from './tools.js'
 
 // Access token of the caller, given by the HTTP route as request.auth to the transport
@@ -10,17 +10,26 @@ function getAccessToken (extra) {
   return _.get(extra, 'authInfo.token')
 }
 
-// MCP server forwarding the token of the caller to providers.
+// Tokens of the caller for some providers, given by the HTTP route as request.auth to the transport
+function getCallerProviderTokens (extra) {
+  return _.get(extra, 'authInfo.extra.providerTokens', {})
+}
+
+// MCP server forwarding the token of the caller to providers, or the token the caller gave for a provider.
 // Listing tools asks each application for the commands of the caller, calling a tool is routed from its name.
 function createMcpServer (app) {
   const mcpConfig = app.get('mcp')
   const providers = app.get('providersRegistry')
   const server = new Server({ name: mcpConfig.name, version: mcpConfig.version }, { capabilities: { tools: {} } })
   server.setRequestHandler(ListToolsRequestSchema, async (request, extra) => ({
-    tools: await listCallerToolDefinitions(providers, getAccessToken(extra), { logger: app.logger })
+    tools: await listCallerToolDefinitions(providers, getAccessToken(extra), {
+      providerTokens: getCallerProviderTokens(extra),
+      logger: app.logger
+    })
   }))
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => callTool(providers, request.params.name, request.params.arguments, {
     accessToken: getAccessToken(extra),
+    providerTokens: getCallerProviderTokens(extra),
     limits: app.get('limits'),
     audit: (entry) => app.logger.info('MCP tool call', { audit: entry })
   }))
@@ -40,7 +49,8 @@ export function setupMcpRoute (app) {
   app.post(path, async (request, response) => {
     try {
       // Read by the transport and given to request handlers as extra.authInfo
-      request.auth = { token: requireBearerToken(request.headers.authorization), clientId: 'unknown', scopes: [] }
+      const { accessToken, providerTokens } = requireCallerTokens(request.headers)
+      request.auth = { token: accessToken, clientId: 'unknown', scopes: [], extra: { providerTokens } }
     } catch (error) {
       // Tells MCP clients to authenticate
       return sendJsonRpcError(response, 401, error.message)

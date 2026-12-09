@@ -14,7 +14,7 @@ The hub serves a single MCP endpoint (Streamable HTTP, stateless) aggregating **
 
 For each request the hub:
 
-1. requires a bearer access token, otherwise answers 401 so that MCP clients authenticate,
+1. requires at least an access token, either a bearer token in the `Authorization` header or a token per provider in `<Provider key>-Authorization` headers, eg `Kano-Authorization` (see [Usage](#usage)), otherwise answers 401 so that MCP clients authenticate,
 2. on `tools/list`, asks each application for the commands of the caller (`find` on its commands service with the caller token as `params.authentication`), so that the application filters them with its own permissions,
 3. on `tools/call`, routes the call to the application decoded from the tool name, eg `kano_showLayer` is the `showLayer` command of kano, then executes it through the remote commands service with the caller token, so that the application validates the input, authenticates and authorises the call with its own rules,
 4. truncates large results and writes an audit log entry.
@@ -27,7 +27,7 @@ flowchart LR
 
   subgraph hub["MCP hub · POST /mcp"]
     direction TB
-    token["1. require Bearer token<br/>401 otherwise, never verified here"]
+    token["1. require Authorization or Kano-Authorization, Kfs-Authorization… headers<br/>401 otherwise, never verified here"]
     server["2. new MCP server per request<br/>stateless Streamable HTTP"]
     listTools["3a. tools/list<br/>find on every app in parallel → kano_showLayer…"]
     callTool["3b. tools/call kano_showLayer<br/>decode prefix → create showLayer on kano"]
@@ -62,7 +62,7 @@ Applications announce their commands service over feathers-distributed, while se
 
 The hub serves the MCP endpoint on `POST /mcp`, eg `http://localhost:8080/mcp` when running it locally with `pnpm dev` from the package folder, the providers being set up by the [environment variables](#configuration), eg `KFS_URL`.
 
-Any MCP client supporting the Streamable HTTP transport can connect to it, as long as it can send a bearer access token in the `Authorization` header: the hub does not implement the MCP OAuth flow, it simply forwards the token to applications and services. The token is usually the access token of the user in the Kalisio application, eg the JWT stored in the local storage of the browser after login, under the key set by `apiJwt` in the application configuration (`feathers-jwt` by default). Tools are then the ones this user is allowed to use, prefixed by the provider key, eg `kano_showLayer` or `kfs_getFeatures`.
+Any MCP client supporting the Streamable HTTP transport can connect to it, as long as it can send access tokens in HTTP headers: the hub does not implement the MCP OAuth flow, it simply forwards the tokens to applications and services. The token is usually the access token of the user in the Kalisio application, eg the JWT stored in the local storage of the browser after login, under the key set by `apiJwt` in the application configuration (`feathers-jwt` by default). Tools are then the ones this user is allowed to use, prefixed by the provider key, eg `kano_showLayer` or `kfs_getFeatures`.
 
 With [Claude Code](https://docs.claude.com/en/docs/claude-code/mcp), add the hub as an HTTP server:
 
@@ -84,6 +84,15 @@ The server is added to the local scope by default, ie the current project for yo
     }
   }
 }
+```
+
+The bearer token of the `Authorization` header is forwarded to every provider. As applications and services usually do not accept the same token, eg a user token for kano and a gateway token for kfs, prefer giving the token of each provider explicitly in the `<Provider key>-Authorization` header, with the same `Bearer <token>` value as the `Authorization` header, eg `Kano-Authorization` or `Kfs-Authorization`: it is then forwarded to this provider instead of the bearer token, which becomes optional. Service tokens set by configuration, eg `KFS_TOKEN`, are not replaced. With Claude Code, add a header per provider:
+
+```bash
+claude mcp add --transport http planet http://localhost:8080/mcp \
+  --header "Kano-Authorization: Bearer $KALISIO_KANO_JWT" \
+  --header "Kfs-Authorization: Bearer $KALISIO_KFS_JWT" \
+  --header "Kazarr-Authorization: Bearer $KALISIO_KAZARR_JWT"
 ```
 
 Run `claude mcp list` or the `/mcp` command in Claude Code to check the connection, tools being available as `mcp__planet__<tool>`, eg `mcp__planet__kfs_getFeatures`.

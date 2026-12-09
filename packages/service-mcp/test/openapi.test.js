@@ -38,9 +38,10 @@ function createKfsStub () {
 describe('openapi', () => {
   let stub, stubUrl, hub, hubUrl
 
-  async function connect (accessToken) {
+  async function connect (accessToken, headers = {}) {
     const client = new Client({ name: 'test', version: '1.0.0' })
-    await client.connect(new StreamableHTTPClientTransport(new URL(`${hubUrl}/mcp`), { requestInit: { headers: { authorization: `Bearer ${accessToken}` } } }))
+    const requestInit = { headers: _.assign({ authorization: `Bearer ${accessToken}` }, headers) }
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${hubUrl}/mcp`), { requestInit }))
     return client
   }
 
@@ -143,6 +144,19 @@ describe('openapi', () => {
     await client.callTool({ name: 'kfs_getContextFeature', arguments: { context: 'org', collectionId: 'layer', featureId: '1' } })
     expect(_.last(stub.requests).url.pathname).toBe('/kfs/collections/org/layer/items/1')
     await client.close()
+  })
+
+  it('executes operations with the token given for the provider', async () => {
+    for (const headers of [{ 'Kfs-Authorization': 'Bearer kfs-token' }, { 'kfs-authorization': 'bearer kfs-token' }]) {
+      const client = await connect('caller-token', headers)
+      await client.listTools()
+      await client.callTool({ name: 'kfs_getFeatures', arguments: { collectionId: 'layer' } })
+      expect(_.last(stub.requests).headers.authorization).toBe('Bearer kfs-token')
+      // Service tokens are not replaced
+      await client.callTool({ name: 'kfsh_getHealthcheck', arguments: {} })
+      expect(_.last(stub.requests).headers.authorization).toBe('Bearer service-token')
+      await client.close()
+    }
   })
 
   it('reports invalid input and service errors', async () => {

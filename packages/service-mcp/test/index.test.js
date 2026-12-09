@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { feathers } from '@feathersjs/feathers'
 import express from '@feathersjs/express'
@@ -8,7 +9,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { createCommandRegistry } from '@kalisio/feathers-commands'
 import { registerCommandsService } from '@kalisio/feathers-commands/server'
 import { createServer } from '../src/server.js'
-import { requireBearerToken } from '../src/authentication.js'
+import { requireCallerTokens } from '../src/authentication.js'
 
 const secret = 'test-secret'
 const authentication = { secret, entity: null, authStrategies: [], jwtOptions: { header: { typ: 'JWT' }, audience: 'kalisio', issuer: 'kalisio', algorithm: 'HS256', expiresIn: '1h' } }
@@ -82,9 +83,11 @@ describe('service-mcp', () => {
     return connectWithToken(await authenticationService.createAccessToken(claims))
   }
 
-  async function connectWithToken (accessToken) {
+  // Without access token only the given headers are sent, eg provider tokens
+  async function connectWithToken (accessToken, headers = {}) {
     const client = new Client({ name: 'test', version: '1.0.0' })
-    await client.connect(new StreamableHTTPClientTransport(new URL(`${hubUrl}/mcp`), { requestInit: { headers: { authorization: `Bearer ${accessToken}` } } }))
+    const requestInit = { headers: _.assign(accessToken ? { authorization: `Bearer ${accessToken}` } : {}, headers) }
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${hubUrl}/mcp`), { requestInit }))
     return client
   }
 
@@ -145,6 +148,20 @@ describe('service-mcp', () => {
     await client.close()
   })
 
+  it('forwards the token given for the application', async () => {
+    const kanoToken = await authenticationService.createAccessToken({ sub: 'u3', userId: 'u3' })
+    // Instead of the bearer token
+    let client = await connectWithToken('other-service-token', { 'Kano-Authorization': `Bearer ${kanoToken}` })
+    expect(_.map((await client.listTools()).tools, 'name')).toContain('kano_listLayers')
+    const listed = await client.callTool({ name: 'kano_listLayers', arguments: { collection: 'stations' } })
+    expect(JSON.parse(listed.content[0].text)).toEqual({ collection: 'stations', userId: 'u3', layers: ['a', 'b'] })
+    await client.close()
+    // Without bearer token
+    client = await connectWithToken(null, { 'kano-authorization': `bearer ${kanoToken}` })
+    expect(_.map((await client.listTools()).tools, 'name')).toContain('kano_listLayers')
+    await client.close()
+  })
+
   it('lets applications reject tokens and calls', async () => {
     const forged = new AuthenticationBase(express(feathers()), 'authentication', Object.assign({}, authentication, { secret: 'other' }))
     const forgedClient = await connectWithToken(await forged.createAccessToken({ sub: 'u1', userId: 'u1' }))
@@ -167,9 +184,12 @@ describe('service-mcp', () => {
     await client.close()
   })
 
-  it('parses bearer tokens', () => {
-    expect(requireBearerToken('bearer x')).toBe('x')
-    expect(() => requireBearerToken(undefined)).toThrow('An access token is required')
-    expect(() => requireBearerToken('Basic x')).toThrow('An access token is required')
+  it('parses caller tokens', () => {
+    expect(requireCallerTokens({ authorization: 'bearer x' })).toEqual({ accessToken: 'x', providerTokens: {} })
+    expect(requireCallerTokens({ 'kano-authorization': 'Bearer y', 'kfs-authorization': 'bearer z', 'content-type': 'application/json' }))
+      .toEqual({ accessToken: null, providerTokens: { kano: 'y', kfs: 'z' } })
+    expect(() => requireCallerTokens({})).toThrow('An access token is required')
+    // Bearer scheme required like the Authorization header, the standard Proxy-Authorization header is not a provider token
+    expect(() => requireCallerTokens({ authorization: 'Basic x', 'kfs-authorization': 'z', 'proxy-authorization': 'Bearer p' })).toThrow('An access token is required')
   })
 })
