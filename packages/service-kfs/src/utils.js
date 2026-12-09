@@ -347,7 +347,7 @@ export async function getFeaturesFromService (app, collection, query, context) {
   Object.assign(convertedQuery, filterQuery)
   if (!isFeaturesService(featureService)) {
     // Specific query parameters to make service compliant with features service interfaces ?
-    if (options.query) Object.assign(convertedQuery, options.query)
+    if (options?.query) Object.assign(convertedQuery, options.query)
   }
   // Default pagination
   const pagination = getPagination(featureService, convertedQuery)
@@ -387,7 +387,7 @@ export async function getFeatureFromService (app, collection, id, context) {
   const query = {}
   if (!isFeaturesService(featureService)) {
     // Specific query parameters to make service compliant with features service interfaces ?
-    if (options.query) Object.assign(query, options.query)
+    if (options?.query) Object.assign(query, options.query)
   }
   const feature = await featureService.get(id, { query })
   return convertFeature(feature)
