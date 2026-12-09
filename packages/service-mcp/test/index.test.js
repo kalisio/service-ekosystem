@@ -109,7 +109,7 @@ describe('service-mcp', () => {
   })
 
   it('reports discovered providers', async () => {
-    const response = await fetch(`${hubUrl}/api/healthcheck`)
+    const response = await fetch(`${hubUrl}/healthcheck`)
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ providers: [{ key: 'kano', path: 'kano/api/commands', type: 'distributed' }, { key: 'down', path: 'down/api/commands', type: 'distributed' }] })
   })

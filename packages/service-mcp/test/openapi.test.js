@@ -93,7 +93,7 @@ describe('openapi', () => {
   })
 
   it('loads definitions on first use and again on failure', async () => {
-    expect(await (await fetch(`${hubUrl}/api/healthcheck`)).json()).toEqual({
+    expect(await (await fetch(`${hubUrl}/healthcheck`)).json()).toEqual({
       providers: [
         { key: 'kfs', path: 'openapi/kfs/commands', type: 'openapi' },
         { key: 'kfsq', path: 'openapi/kfsq/commands', type: 'openapi' },

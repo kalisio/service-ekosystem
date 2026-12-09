@@ -103,7 +103,7 @@ The definition is loaded on first use, ie the first `tools/list` or `tools/call`
 
 Distribution can also be configured with the usual feathers-distributed environment variables, eg `PUBLICATION_DELAY`.
 
-`GET /api/healthcheck` lists the providers with their type, `distributed` or `openapi`.
+`GET /healthcheck` lists the providers with their type, `distributed` or `openapi`.
 
 ## License
 

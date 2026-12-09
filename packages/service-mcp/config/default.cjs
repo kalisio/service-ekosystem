@@ -2,7 +2,8 @@ const winston = require('winston')
 const commonHooks = require('feathers-hooks-common')
 
 const port = process.env.PORT || 8080
-const apiPath = process.env.API_PREFIX || '/api'
+// No API prefix by default as the hub only serves the MCP endpoint and its healthcheck
+const apiPath = process.env.API_PREFIX || ''
 
 module.exports = {
   port,
