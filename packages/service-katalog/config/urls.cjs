@@ -4,6 +4,7 @@ const gatewayUrl = process.env.API_GATEWAY_URL
 
 module.exports = {
   domain,
+  gatewayUrl: (gatewayUrl || 'https://api.' + domain),
   wmtsUrl: (gatewayUrl ? gatewayUrl + '/wmts/1.0.0' : 'https://mapcache.' + domain + '/mapcache/wmts/1.0.0'),
   tmsUrl: (gatewayUrl ? gatewayUrl + '/tms/1.0.0' : 'https://mapcache.' + domain + '/mapcache/tms/1.0.0'),
   wmsUrl: (gatewayUrl ? gatewayUrl + '/wms' : 'https://mapcache.' + domain + '/mapcache'),
