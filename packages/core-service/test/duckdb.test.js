@@ -147,7 +147,7 @@ describe('core-service:providers:duckdb', () => {
       const results = await provider.forwardGeocode({ search: 'beta' })
       expect(results).toHaveLength(1)
       const [result] = results
-      expect(result).toMatchObject({ source: 'duckdb:squares', match: 'Beta', matchProp: 'name' })
+      expect(result).toMatchObject({ source: 'duckdb:squares', match: 'Beta', matchProp: 'properties.name' })
       expect(result.feature).toEqual({
         type: 'Feature',
         geometry: polygon(2, 0, 4, 2),
@@ -205,7 +205,7 @@ describe('core-service:providers:duckdb', () => {
   describe('intersection', () => {
     it('intersects a geometry', async () => {
       const results = await provider.intersect({
-        output: { source: 'squares' },
+        output: { dataset: 'squares' },
         overlay: { type: 'geometry', value: polygon(0.5, 0.5, 1, 1) }
       })
       expect(results).toHaveLength(1)
@@ -219,7 +219,7 @@ describe('core-service:providers:duckdb', () => {
 
     it('intersects a geometry spanning multiple features', async () => {
       const results = await provider.intersect({
-        output: { source: 'squares' },
+        output: { dataset: 'squares' },
         overlay: { type: 'geometry', value: polygon(1, 1, 3, 1.5) }
       })
       expect(results.map(r => r.feature.properties.name).sort()).toEqual(['Alpha', 'Beta'])
@@ -227,7 +227,7 @@ describe('core-service:providers:duckdb', () => {
 
     it('returns nothing outside of features', async () => {
       const results = await provider.intersect({
-        output: { source: 'squares' },
+        output: { dataset: 'squares' },
         overlay: { type: 'geometry', value: polygon(50, 50, 51, 51) }
       })
       expect(results).toEqual([])
@@ -235,10 +235,10 @@ describe('core-service:providers:duckdb', () => {
 
     it('intersects a CQL2 filtered overlay', async () => {
       const results = await provider.intersect({
-        output: { source: 'squares' },
+        output: { dataset: 'squares' },
         overlay: {
           type: 'cql2-json',
-          value: { source: 'squares', query: { op: '=', args: [{ property: 'name' }, 'Beta'] } }
+          value: { dataset: 'squares', query: { op: '=', args: [{ property: 'name' }, 'Beta'] } }
         }
       })
       // Beta touches Alpha along x = 2
@@ -247,7 +247,7 @@ describe('core-service:providers:duckdb', () => {
 
     it('profiles queries', async () => {
       const options = {
-        output: { source: 'squares' },
+        output: { dataset: 'squares' },
         overlay: { type: 'geometry', value: polygon(0.5, 0.5, 1, 1) }
       }
       expect(await provider.intersect({ ...options, profile: 'explain' })).toEqual([])
@@ -285,7 +285,7 @@ describe('core-service:providers:duckdb', () => {
     it('releases connections after successful queries', async () => {
       await provider.forwardGeocode({ search: 'alpha' })
       await provider.reverseGeocode({ lat: 1, lon: 1 })
-      await provider.intersect({ output: { source: 'squares' }, overlay: { type: 'geometry', value: polygon(0.5, 0.5, 1, 1) } })
+      await provider.intersect({ output: { dataset: 'squares' }, overlay: { type: 'geometry', value: polygon(0.5, 0.5, 1, 1) } })
       expect(opened).toBeGreaterThan(0)
       expect(closed).toBe(opened)
     })
@@ -299,7 +299,7 @@ describe('core-service:providers:duckdb', () => {
         closed = 0
         expect(await broken.forwardGeocode({ search: 'alpha' })).toEqual([])
         expect(await broken.reverseGeocode({ lat: 1, lon: 1 })).toEqual([])
-        await expect(broken.intersect({ output: { source: 'missing' }, overlay: { type: 'geometry', value: polygon(0, 0, 1, 1) } })).rejects.toThrow()
+        await expect(broken.intersect({ output: { dataset: 'missing' }, overlay: { type: 'geometry', value: polygon(0, 0, 1, 1) } })).rejects.toThrow()
         expect(opened).toBe(3)
         expect(closed).toBe(opened)
       } finally {

@@ -67,7 +67,19 @@ function toFeature (row) {
   }
 }
 
-function getOverlayQuery (datasets, overlay) {
+function toGeometry (row) {
+  const geometry = row.geom
+  return _.isString(geometry) ? JSON.parse(geometry) : geometry
+}
+
+function toGeometryCollection (rows) {
+  if (!rows) return {}
+  return rows > 1
+    ? { type: 'GeometryCollection', geometries: rows.map((row) => toGeometry(row)) }
+    : toGeometry(rows[0])
+}
+
+function getOverlayQuery (dataset, overlay, { outputAsGeoJSON = false } = {}) {
   const sql = []
   const params = []
 
@@ -77,10 +89,8 @@ function getOverlayQuery (datasets, overlay) {
   sql.push(', ST_YMin(ST_Extent(geom)) as ymin')
   sql.push(', ST_YMax(ST_Extent(geom)) as ymax')
   if (overlay.type === 'cql2-json') {
-    const candidates = filterSources(datasets, overlay.value.source)
-    const dataset = candidates[0]
     const { sql: filterSql, params: filterParams } = cql2sql(overlay.value.query)
-    sql.push(`, overlay.${dataset.geometry} AS geom`)
+    sql.push(`, ${outputAsGeoJSON ? 'ST_AsGeoJSON(' : ''}overlay.${dataset.geometry}${outputAsGeoJSON ? ')' : ''} AS geom`)
     sql.push(`FROM ${getDatasetRelation(dataset)} AS overlay`)
     sql.push(`WHERE ${filterSql}`)
     params.push(...filterParams)
@@ -93,12 +103,10 @@ function getOverlayQuery (datasets, overlay) {
   return { sql, params }
 }
 
-function getOutputQuery (datasets, output) {
+function getOutputQuery (dataset, output) {
   const sql = []
   const params = []
 
-  const candidates = filterSources(datasets, output.source)
-  const dataset = candidates[0]
   sql.push('SELECT')
   sql.push(`  ST_AsGeoJSON(output.${dataset.geometry}) AS geom`)
   dataset.properties.forEach((prop) => { sql.push(`, ${prop}`) })
@@ -166,21 +174,31 @@ export async function createDuckDBProvider ({ config, app = {} }) {
     connection.closeSync()
   }
 
+  const datasets = _.map(datasetsConfig, (dataset, name) => ({ geometry: 'geometry', ...dataset, name }))
+  debug(`DuckDB provider: found ${datasets.length} datasets`, _.map(datasets, 'name'))
+
+  const sources = datasets.map((dataset) => ({ name: `duckdb:${dataset.name}`, dataset }))
+
+  // A few helpers
+  // -------------
+
+  function datasetByName (name) {
+    return name ? datasets.find((d) => d.name === name) : null
+  }
+
   // One connection per query so that queries can run concurrently, always released
   async function runQuery (sql, params) {
+    const fullSql = Array.isArray(sql) ? sql.join('\n') : sql
+    debug(fullSql)
+
     const connection = await instance.connect()
     try {
-      const reader = await connection.runAndReadAll(sql, params)
+      const reader = await connection.runAndReadAll(fullSql, params)
       return reader.getRowObjects()
     } finally {
       connection.closeSync()
     }
   }
-
-  const datasets = _.map(datasetsConfig, (dataset, name) => ({ geometry: 'geometry', ...dataset, name }))
-  debug(`DuckDB provider: found ${datasets.length} datasets`, _.map(datasets, 'name'))
-
-  const sources = datasets.map((dataset) => ({ name: `duckdb:${dataset.name}`, dataset }))
 
   return {
     name: 'DuckDB',
@@ -189,16 +207,37 @@ export async function createDuckDBProvider ({ config, app = {} }) {
       return sources.map(source => source.name)
     },
 
+    async hasDataset (name) {
+      return datasetByName(name) !== null
+    },
+
     // async listCollections () {
     //   return datasets
     // },
+
+    async extractOverlay (overlay) {
+      const sql = []
+      const params = []
+
+      const dataset = datasetByName(_.get(overlay, 'value.dataset'))
+
+      const { sql: overlaySql, params: overlayParams } = getOverlayQuery(dataset, overlay, { outputAsGeoJSON: true })
+      sql.push(...overlaySql)
+      params.push(...overlayParams)
+
+      const rows = await runQuery(sql, params)
+      return toGeometryCollection(rows)
+    },
 
     async intersect ({ output, overlay, limit, profile }) {
       const sql = []
       const params = []
 
-      const { sql: overlaySql, params: overlayParams } = getOverlayQuery(datasets, overlay)
-      const { sql: outputSql, params: outputParams } = getOutputQuery(datasets, output)
+      const overlayDataset = datasetByName(_.get(overlay, 'value.dataset'))
+      const outputDataset = datasetByName(_.get(output, 'dataset'))
+
+      const { sql: overlaySql, params: overlayParams } = getOverlayQuery(overlayDataset, overlay)
+      const { sql: outputSql, params: outputParams } = getOutputQuery(outputDataset, output)
 
       if (profile === 'explain') sql.push('EXPLAIN')
       else if (profile === 'analyze') sql.push('EXPLAIN ANALYZE')
@@ -213,17 +252,15 @@ export async function createDuckDBProvider ({ config, app = {} }) {
       sql.push('AND output.geom_bbox.ymin <= overlay.ymax')
       sql.push('AND output.geom_bbox.ymax >= overlay.ymin')
       sql.push('AND ST_Intersects(output.geom, overlay.geom)')
+      if (limit) sql.push(`LIMIT ${limit}`)
       params.push(...overlayParams, ...outputParams)
 
-      const fullSql = sql.join('\n')
-      debug(fullSql)
-
-      const rows = await runQuery(fullSql, params)
+      const rows = await runQuery(sql, params)
       if (profile) {
         debug(rows.map(row => row.explain_value).join(''))
         return []
       }
-      return rows.map(row => ({ feature: toFeature(row), source: output.source }))
+      return rows.map(row => ({ feature: toFeature(row), source: output.dataset }))
     },
 
     async close () {
@@ -243,9 +280,7 @@ export async function createDuckDBProvider ({ config, app = {} }) {
 
         queries.push((async () => {
           const { sql, params } = getForwardGeocodeQuery(source.dataset, search)
-          const finalSql = sql.join('\n')
-          debug(finalSql)
-          const rows = await runQuery(finalSql, params)
+          const rows = await runQuery(sql, params)
           return rows.map(row => ({
             source: source.name,
             match: row[source.dataset.geocode],
@@ -274,9 +309,7 @@ export async function createDuckDBProvider ({ config, app = {} }) {
       for (const source of matchingSources) {
         queries.push((async () => {
           const { sql, params } = getReverseGeocodeQuery(source.dataset, lat, lon)
-          const finalSql = sql.join('\n')
-          debug(finalSql)
-          const rows = await runQuery(finalSql, params)
+          const rows = await runQuery(sql, params)
           return rows.map(row => ({
             source: source.name,
             feature: toFeature(row)
