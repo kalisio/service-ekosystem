@@ -183,7 +183,7 @@ export async function createDuckDBProvider ({ config, app = {} }) {
   // -------------
 
   function datasetByName (name) {
-    return name ? datasets.find((d) => d.name === name) : null
+    return name ? datasets.find((d) => d.name === name) : undefined
   }
 
   // One connection per query so that queries can run concurrently, always released
@@ -207,8 +207,8 @@ export async function createDuckDBProvider ({ config, app = {} }) {
       return sources.map(source => source.name)
     },
 
-    async hasDataset (name) {
-      return datasetByName(name) !== null
+    hasDataset (name) {
+      return datasetByName(name) !== undefined
     },
 
     // async listCollections () {

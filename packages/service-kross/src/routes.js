@@ -76,7 +76,13 @@ export default async function (app) {
     const overlayDataset = _.get(options, 'overlay.value.dataset', '')
     const outputDataset = _.get(options, 'output.dataset', '')
     const overlayProvider = overlayDataset ? Providers.get(app).find((p) => p.hasDataset(overlayDataset)) : null
-    const outputProvider = Providers.get(app).find((p) => p.hasDataset(outputDataset))
+    let outputProvider = Providers.get(app).find((p) => p.hasDataset(outputDataset))
+    if (outputDataset && !outputProvider) {
+      // Find default provider
+      outputProvider = Providers.get(app).find((p) => p.isDefault)
+    }
+
+    debug(`/intersect: ${overlayProvider?.name ?? 'null'} x ${outputProvider?.name ?? 'null'}`)
 
     // TODO: outputProvider must support intersect operation
     // TODO: overlayProvider must support extractOverlay operation (if != from outputProvider)
@@ -99,7 +105,7 @@ export default async function (app) {
       const overlay = { type: 'geometry', value: {} }
       try {
         overlay.value = await overlayProvider.extractOverlay(options.overlay)
-        debug(overlay.value)
+        // debug(overlay.value)
         const results = await outputProvider.intersect({ ..._.omit(options, 'overlay'), overlay })
         results.forEach(({ source, feature }) => {
           feature.kross = { source }
