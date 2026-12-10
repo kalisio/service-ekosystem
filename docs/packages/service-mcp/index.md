@@ -58,6 +58,8 @@ flowchart LR
 
 Applications announce their commands service over feathers-distributed, while services described by an OpenAPI definition are declared by configuration (dotted arrows). Listing tools asks every provider with the caller token, so that each user only sees what an application allows, while calling a tool goes to the single provider named by the tool prefix. The commands of an OpenAPI provider are executed by the hub as HTTP requests to the service.
 
+Commands of an application targeting the client, eg all the commands of kano, are executed in a browser window of the user rather than by the hub or the application server. As a user might open the application in several windows, the application sends them to the **target window** of the user only (see the [target client](https://github.com/kalisio/feathers-ekosystem/tree/master/packages/feathers-commands) of feathers-commands): the window opened last, or the one the user hands over to AI agents, eg with the **Hand over to AI agents** entry of kano. The configuration of the hub and the access token do not change when windows are opened or closed, and a call fails immediately with an `Unavailable` error when no window of the user is open, instead of waiting for the timeout of the application.
+
 ## Usage
 
 The hub serves the MCP endpoint on `POST /mcp`, eg `http://localhost:8080/mcp` when running it locally with `pnpm dev` from the package folder, the providers being set up by the [environment variables](#configuration), eg `KFS_URL`.
