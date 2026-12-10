@@ -54,6 +54,8 @@ module.exports = {
     hooks: {
       before: { all: [commonHooks.disallow('external')] }
     },
+    // Unique partition key so that we don't collide with other apps using the default one
+    key: 'kfs',
     healthcheckPath: apiPath + '/distribution/',
     // Increase default timeout due to possible large data volume
     timeout: process.env.DISTRIBUTION_TIMEOUT ? parseInt(process.env.DISTRIBUTION_TIMEOUT) : 60000

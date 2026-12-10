@@ -361,6 +361,30 @@ function runTests (options = {
     })
   })
 
+  it('get items from nonexistent collection', async () => {
+    try {
+      await request.get(`${baseUrl}/collections/xxx/items`)
+      assert.fail('getting items from nonexistent collection should raise on error')
+    } catch (data) {
+      expect(data.response.status).toBe(404)
+      const error = data.response.body
+      expect(error).toBeDefined()
+      expect(error.name).toBe('NotFound')
+    }
+  })
+
+  it('get item from nonexistent collection', async () => {
+    try {
+      await request.get(`${baseUrl}/collections/xxx/items/xxx`)
+      assert.fail('getting item from nonexistent collection should raise on error')
+    } catch (data) {
+      expect(data.response.status).toBe(404)
+      const error = data.response.body
+      expect(error).toBeDefined()
+      expect(error.name).toBe('NotFound')
+    }
+  })
+
   it('get nonexistent item', async () => {
     try {
       await request.get(`${baseUrl}/collections/hubeau-stations/items/xxx`)
@@ -833,6 +857,22 @@ function runTests (options = {
     expect(response.body.numberReturned).toBeDefined()
     expect(response.body.numberMatched).toBe(1)
     expect(response.body.numberReturned).toBe(1)
+
+    // CQL text: intersects with spaces around operands
+    response = await request.get(`${baseUrl}/collections/hubeau-stations/items`)
+      .query({ 'filter-lang': 'cql-text', filter: 'S_INTERSECTS( geometry, POLYGON((7.42 48.63, 7.43 48.63, 7.43 48.64, 7.42 48.64, 7.42 48.63)))', limit: 3 })
+    expect(response.body.numberMatched).toBe(1)
+    expect(response.body.numberReturned).toBe(1)
+
+    // CQL text: missing geometry operand
+    try {
+      await request.get(`${baseUrl}/collections/hubeau-stations/items`)
+        .query({ 'filter-lang': 'cql-text', filter: 'S_INTERSECTS(geometry)', limit: 3 })
+      assert.fail('spatial expression without geometry should raise on error')
+    } catch (data) {
+      expect(data.response.status).toBe(400)
+      expect(data.response.body.name).toBe('BadRequest')
+    }
 
     // CQL text: intersects with URL-encoded WKT
     response = await request.get(

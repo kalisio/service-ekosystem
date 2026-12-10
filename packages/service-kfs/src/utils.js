@@ -332,10 +332,17 @@ export async function getServiceForCollection (app, collection, context) {
   }
 }
 
+// Retrieve the service backing a collection, raising a NotFound error instead of the generic
+// Feathers error (code 500) when the collection does not match any service
+function getServiceFromPath (app, servicePath, collection) {
+  if (!app.services[stripSlashes(servicePath)]) throw new NotFound(`Cannot find collection ${collection}`)
+  return app.service(servicePath)
+}
+
 export async function getFeaturesFromService (app, collection, query, context) {
   const baseUrl = app.get('baseUrl')
   const { serviceName, servicePath, filterName, filterQuery } = await getServiceForCollection(app, collection, context)
-  const featureService = app.service(servicePath)
+  const featureService = getServiceFromPath(app, servicePath, collection)
   const options = getServiceOptions(serviceName, featureService)
   // Keep track of original query as it will be updated by conversion
   const originalQuery = _.cloneDeep(query)
@@ -382,7 +389,7 @@ export function generateFeatureLinks (baseUrl, name, query, feature) {
 export async function getFeatureFromService (app, collection, id, context) {
   const { serviceName, servicePath } = await getServiceForCollection(app, collection, context)
   debug(`Requesting feature on path ${servicePath}`, id)
-  const featureService = app.service(servicePath)
+  const featureService = getServiceFromPath(app, servicePath, collection)
   const options = getServiceOptions(serviceName, featureService)
   const query = {}
   if (!isFeaturesService(featureService)) {

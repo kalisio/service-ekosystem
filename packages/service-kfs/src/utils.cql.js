@@ -18,8 +18,9 @@ export function convertSpatialTextCqlExpression (expression, operator) {
     expression = expression.replace(`${operator}(`, '')
     expression = expression.substring(0, expression.length - 1)
     const index = expression.indexOf(',')
-    expression = [expression.substring(0, index), expression.substring(index + 1)]
-    if (expression.length !== 2) throw new BadRequest(`Invalid ${operator} operator specification`)
+    if (index === -1) throw new BadRequest(`Invalid ${operator} operator specification`)
+    // Trim operands as a space usually follows the comma, eg S_INTERSECTS(geometry, POLYGON(...))
+    expression = [expression.substring(0, index).trim(), expression.substring(index + 1).trim()]
     const geometry = parseWtk(expression[1])
     if (!geometry) throw new BadRequest(`Invalid WTK geometry specification ${expression[1]}`)
     cqlJson.op = operator.toLowerCase()
