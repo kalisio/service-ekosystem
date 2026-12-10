@@ -82,8 +82,9 @@ export default async function (app) {
     // TODO: overlayProvider must support extractOverlay operation (if != from outputProvider)
 
     const features = []
-    if (overlayProvider === outputProvider) {
+    if ((overlayProvider === outputProvider) || (outputProvider && !overlayDataset)) {
       // Overlay provider is output provider, it can handle both operations internally
+      // OR overlay has no dataset
       try {
         const results = await outputProvider.intersect(options)
         results.forEach(({ source, feature }) => {

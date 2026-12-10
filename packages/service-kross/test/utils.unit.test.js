@@ -1,51 +1,49 @@
 import { describe, it, expect } from 'vitest'
-import { filterSources, toGeometry, quoteIdentifier, quoteLiteral } from '../src/utils.js'
-import { createS3SecretStatement, getDatasetRelation, getIntersectQuery } from '../src/providers/duckdb.js'
+import { toGeometry } from '../src/utils.js'
+
+// Note: SQL helpers (filterSources, quoteIdentifier, quoteLiteral) and the DuckDB
+// provider now live in @kalisio/core-service and are tested there
 
 describe('kross:utils', () => {
-  it('filters sources', () => {
-    const sources = [{ name: 'communes' }, { name: 'departements' }, { name: 'zones/inondables' }]
-    expect(filterSources(sources, '*')).toHaveLength(3)
-    expect(filterSources(sources, 'comm*')).toEqual([{ name: 'communes' }])
-    expect(filterSources(sources, '{communes,departements}')).toHaveLength(2)
-    expect(filterSources(sources, 'zones/*')).toEqual([{ name: 'zones/inondables' }])
-  })
-
   it('extracts geometries', () => {
     const point = { type: 'Point', coordinates: [1, 2] }
     expect(toGeometry(point)).toEqual(point)
     expect(toGeometry({ type: 'Feature', geometry: point })).toEqual(point)
-    expect(toGeometry({ type: 'GeometryCollection', geometries: [point] })).toBeTruthy()
+  })
+
+  it('supports all geometry types', () => {
+    const geometries = [
+      { type: 'MultiPoint', coordinates: [[0, 0], [1, 1]] },
+      { type: 'LineString', coordinates: [[0, 0], [1, 1]] },
+      { type: 'MultiLineString', coordinates: [[[0, 0], [1, 1]]] },
+      { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] },
+      { type: 'MultiPolygon', coordinates: [[[[0, 0], [1, 0], [1, 1], [0, 0]]]] }
+    ]
+    geometries.forEach((geometry) => {
+      expect(toGeometry(geometry)).toEqual(geometry)
+    })
+  })
+
+  it('validates geometry collections', () => {
+    const point = { type: 'Point', coordinates: [1, 2] }
+    const collection = { type: 'GeometryCollection', geometries: [point] }
+    expect(toGeometry(collection)).toEqual(collection)
+    // Empty collections are valid
+    expect(toGeometry({ type: 'GeometryCollection', geometries: [] })).toBeTruthy()
+    // Nested valid collections are valid
+    expect(toGeometry({ type: 'GeometryCollection', geometries: [collection, point] })).toBeTruthy()
+    // Collections with an invalid geometry are rejected
+    expect(toGeometry({ type: 'GeometryCollection', geometries: [point, { type: 'Point' }] })).toBeNull()
+  })
+
+  it('rejects invalid geometries', () => {
     expect(toGeometry({ type: 'FeatureCollection', features: [] })).toBeNull()
-    expect(toGeometry({ type: 'Point' })).toBeNull()
+    expect(toGeometry({ type: 'Point' })).toBeNull() // No coordinates
+    expect(toGeometry({ type: 'Unknown' })).toBeNull()
+    expect(toGeometry({ type: 'Feature' })).toBeNull() // No geometry
     expect(toGeometry(null)).toBeNull()
-  })
-
-  it('quotes SQL', () => {
-    expect(quoteIdentifier('na"me')).toBe('"na""me"')
-    expect(quoteLiteral("s3://b/l'x.parquet")).toBe("'s3://b/l''x.parquet'")
-  })
-})
-
-describe('kross:duckdb:sql', () => {
-  it('builds the S3 secret', () => {
-    const sql = createS3SecretStatement({ endpoint: 's3.fr-par.scw.cloud', region: 'fr-par', accessKeyId: 'key', secretAccessKey: 'secret', urlStyle: 'path', useSsl: true })
-    expect(sql).toBe("CREATE OR REPLACE SECRET kross_s3 (TYPE s3, KEY_ID 'key', SECRET 'secret', REGION 'fr-par', ENDPOINT 's3.fr-par.scw.cloud', URL_STYLE 'path', USE_SSL true)")
-  })
-
-  it('builds dataset relations', () => {
-    expect(getDatasetRelation({ url: 's3://bucket/data.parquet' })).toBe("read_parquet('s3://bucket/data.parquet')")
-    expect(getDatasetRelation({ url: 's3://bucket/data/*.parquet' })).toBe("read_parquet('s3://bucket/data/*.parquet')")
-    expect(getDatasetRelation({ url: 's3://bucket/data.geojson' })).toBe("ST_Read('s3://bucket/data.geojson')")
-    expect(getDatasetRelation({ relation: 'my_view' })).toBe('my_view')
-    expect(() => getDatasetRelation({ url: 'x', format: 'xls' })).toThrow()
-  })
-
-  it('builds intersection queries', () => {
-    const query = getIntersectQuery({ url: 'a.parquet', geometry: 'geom', properties: ['id'] }, { clip: true })
-    expect(query).toContain('SELECT d."id", ST_AsGeoJSON(ST_Intersection(d."geom", input.g))')
-    expect(query).toContain('LIMIT $2')
-    const allQuery = getIntersectQuery({ url: 'a.parquet', geometry: 'geom' }, { clip: false })
-    expect(allQuery).toContain('SELECT d.* EXCLUDE ("geom"), ST_AsGeoJSON(d."geom")')
+    expect(toGeometry(undefined)).toBeNull()
+    expect(toGeometry('Point')).toBeNull()
+    expect(toGeometry([1, 2])).toBeNull()
   })
 })
