@@ -54,19 +54,14 @@ export default async function (app) {
     // TODO: validate input parameters
 
     // body needs an 'output'
+    // output must contain a 'dataset'
+    // output may contain additional filtering parameters for the provider to perform intersection post process computations
     // body needs an 'overlay'
-    // overlay must contain 'type' that can be 'cql2' or 'geojson'
+    // overlay must contain 'type' that can be 'cql2-json' or 'geometry'
     // overlay must contain 'value' that must match the type
 
     const options = { ...body }
 
-    // const geometry = toGeometry(body.geometry)
-    // if (!geometry) throw new errors.BadRequest('Intersection expects a GeoJSON geometry or feature as geometry')
-    // const options = {
-    //   geometry,
-    //   filter: _.isString(body.sources) ? body.sources : '*',
-    //   clip: body.clip === true
-    // }
     if (_.has(body, 'limit')) options.limit = _.toInteger(body.limit)
     else options.limit = _.get(paginate, 'default.intersect', 1000)
     if (!(options.limit > 0)) throw new errors.BadRequest('Intersection expects a positive limit')
@@ -74,19 +69,46 @@ export default async function (app) {
 
     debug(options)
 
-    const providers = Providers.get(app).filter(provider => typeof provider.intersect === 'function')
-    const results = await Promise.allSettled(providers.map(provider => provider.intersect(options)))
+    // Lookup which providers are required
+    // if multiple, use getOverlay on first and intersect on second
+    // otherwise just intersect
+
+    const overlayDataset = _.get(options, 'overlay.value.dataset', '')
+    const outputDataset = _.get(options, 'output.dataset', '')
+    const overlayProvider = overlayDataset ? Providers.get(app).find((p) => p.hasDataset(overlayDataset)) : null
+    const outputProvider = Providers.get(app).find((p) => p.hasDataset(outputDataset))
+
+    // TODO: outputProvider must support intersect operation
+    // TODO: overlayProvider must support extractOverlay operation (if != from outputProvider)
+
     const features = []
-    results.forEach((result) => {
-      if (result.status !== 'fulfilled') {
-        app.logger.error(result.reason.toString())
-        return
+    if (overlayProvider === outputProvider) {
+      // Overlay provider is output provider, it can handle both operations internally
+      try {
+        const results = await outputProvider.intersect(options)
+        results.forEach(({ source, feature }) => {
+          feature.kross = { source }
+          features.push(feature)
+        })
+      } catch (error) {
+        app.logger.error(error)
       }
-      result.value.forEach(({ source, feature }) => {
-        feature.kross = { source }
-        features.push(feature)
-      })
-    })
+    } else {
+      // Overlay provider is different from output provider, need separate operations
+      const overlay = { type: 'geometry', value: {} }
+      try {
+        overlay.value = await overlayProvider.extractOverlay(options.overlay)
+        debug(overlay.value)
+        const results = await outputProvider.intersect({ ..._.omit(options, 'overlay'), overlay })
+        results.forEach(({ source, feature }) => {
+          feature.kross = { source }
+          features.push(feature)
+        })
+      } catch (error) {
+        app.logger.error(error)
+      }
+    }
+
     res.json({ type: 'FeatureCollection', features: _.take(features, options.limit) })
   }))
 }

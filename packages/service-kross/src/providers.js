@@ -1,5 +1,5 @@
 import _ from 'lodash'
-import { createDuckDBProvider } from '@kalisio/core-service/providers'
+import { createDuckDBProvider, createKazarrProvider } from '@kalisio/core-service/providers'
 
 // Provider contract:
 // {
@@ -12,7 +12,8 @@ export const Providers = {
   async initialize (app) {
     app.providers = []
     const results = await Promise.allSettled([
-      createDuckDBProvider({ config: _.get(app.get('providers'), 'DuckDB'), app })
+      createDuckDBProvider({ config: _.get(app.get('providers'), 'DuckDB'), app }),
+      createKazarrProvider({ config: _.get(app.get('providers'), 'Kazarr'), app })
     ])
     results.forEach((result) => {
       if (result.status !== 'fulfilled') {
