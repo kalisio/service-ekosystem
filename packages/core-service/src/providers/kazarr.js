@@ -15,9 +15,9 @@ export async function createKazarrProvider ({ config, app = {} }) {
     name: 'Kazarr',
     isDefault,
 
-    // capabilities ({ operation }) {
-    //   return []
-    // },
+    capabilities ({ operation }) {
+      return []
+    },
 
     hasDataset (name) {
       return false
