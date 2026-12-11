@@ -1,0 +1,162 @@
+import { describe, it, beforeAll, afterAll, expect, vi } from 'vitest'
+import { createDataDir, removeDataDir, duckdbProviders, startServer, stopServer, post, polygon } from './helpers.js'
+
+const names = (collection) => collection.features.map(feature => feature.properties.name).sort()
+
+describe('kross:intersect', () => {
+  let dataDir, squares, server, app, baseUrl
+
+  const intersect = (body) => post(`${baseUrl}/intersect`, body)
+  const geometryOverlay = (geometry) => ({ type: 'geometry', value: geometry })
+  const cqlOverlay = (query, dataset = 'squares') => ({ type: 'cql2-json', value: { dataset, query } })
+
+  beforeAll(async () => {
+    ({ dataDir, squares } = await createDataDir());
+    ({ server, app, baseUrl } = await startServer({ providers: duckdbProviders(squares) }))
+  })
+
+  afterAll(async () => {
+    await stopServer(server)
+    removeDataDir(dataDir)
+  })
+
+  describe('geometry overlay', () => {
+    it('intersects a geometry', async () => {
+      const response = await intersect({ output: { dataset: 'squares' }, overlay: geometryOverlay(polygon(0.5, 0.5, 1, 1)) })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({
+        type: 'FeatureCollection',
+        features: [{
+          type: 'Feature',
+          geometry: polygon(0, 0, 2, 2),
+          // BIGINT values are serialized as strings
+          properties: { name: 'Alpha', code: 1, population: '10000000000' },
+          kross: { source: 'squares' }
+        }]
+      })
+    })
+
+    it('intersects a geometry spanning multiple features', async () => {
+      const collection = await (await intersect({ output: { dataset: 'squares' }, overlay: geometryOverlay(polygon(1, 1, 3, 1.5)) })).json()
+      expect(names(collection)).toEqual(['Alpha', 'Beta'])
+    })
+
+    it('returns output dataset properties', async () => {
+      const collection = await (await intersect({ output: { dataset: 'squares-names' }, overlay: geometryOverlay(polygon(1, 1, 3, 1.5)) })).json()
+      expect(collection.features.map(feature => feature.properties)).toEqual(expect.arrayContaining([{ name: 'Alpha' }, { name: 'Beta' }]))
+      collection.features.forEach(feature => expect(feature.kross).toEqual({ source: 'squares-names' }))
+    })
+
+    it('returns an empty collection without intersection', async () => {
+      const response = await intersect({ output: { dataset: 'squares' }, overlay: geometryOverlay(polygon(50, 50, 51, 51)) })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ type: 'FeatureCollection', features: [] })
+    })
+  })
+
+  describe('CQL2 overlay', () => {
+    it('intersects features matching a filter', async () => {
+      const collection = await (await intersect({
+        output: { dataset: 'squares' },
+        overlay: cqlOverlay({ op: '=', args: [{ property: 'name' }, 'Beta'] })
+      })).json()
+      // Beta touches Alpha along x = 2
+      expect(names(collection)).toEqual(['Alpha', 'Beta'])
+    })
+
+    it('intersects features from another source', async () => {
+      const collection = await (await intersect({
+        output: { dataset: 'squares-names' },
+        overlay: cqlOverlay({ op: 'in', args: [{ property: 'code' }, [3]] })
+      })).json()
+      expect(collection.features).toHaveLength(1)
+      expect(collection.features[0].properties).toEqual({ name: 'Gamma' })
+    })
+
+    it('returns an empty collection when no feature matches the filter', async () => {
+      const collection = await (await intersect({
+        output: { dataset: 'squares' },
+        overlay: cqlOverlay({ op: '=', args: [{ property: 'name' }, 'Unknown'] })
+      })).json()
+      expect(collection.features).toEqual([])
+    })
+  })
+
+  describe('limit', () => {
+    const overlay = geometryOverlay(polygon(0, 0, 12, 12))
+
+    it('returns all features by default', async () => {
+      const collection = await (await intersect({ output: { dataset: 'squares' }, overlay })).json()
+      expect(collection.features).toHaveLength(3)
+    })
+
+    it('limits results', async () => {
+      expect((await (await intersect({ output: { dataset: 'squares' }, overlay, limit: 1 })).json()).features).toHaveLength(1)
+      expect((await (await intersect({ output: { dataset: 'squares' }, overlay, limit: '2' })).json()).features).toHaveLength(2)
+    })
+
+    it('rejects invalid limits', async () => {
+      for (const limit of [0, -1, 'abc']) {
+        const response = await intersect({ output: { dataset: 'squares' }, overlay, limit })
+        expect(response.status).toBe(400)
+        expect((await response.json()).message).toBe('Intersection expects a positive limit')
+      }
+    })
+  })
+
+  describe('errors', () => {
+    it('logs provider errors and returns an empty collection', async () => {
+      const error = vi.spyOn(app.logger, 'error').mockImplementation(() => {})
+      try {
+        const response = await intersect({ output: { dataset: 'unknown' }, overlay: geometryOverlay(polygon(0, 0, 1, 1)) })
+        expect(response.status).toBe(200)
+        expect(await response.json()).toEqual({ type: 'FeatureCollection', features: [] })
+        expect(error).toHaveBeenCalledOnce()
+      } finally {
+        error.mockRestore()
+      }
+    })
+
+    // Input validation is not implemented yet, see TODO in src/routes.js
+    it.todo('rejects requests without output')
+    it.todo('rejects requests without overlay')
+    it.todo('rejects invalid overlay types and values')
+  })
+
+  it('profiles queries', async () => {
+    for (const profile of ['explain', 'analyze']) {
+      const response = await intersect({ output: { dataset: 'squares' }, overlay: geometryOverlay(polygon(0, 0, 1, 1)), profile })
+      expect(response.status).toBe(200)
+      expect((await response.json()).features).toEqual([])
+    }
+  })
+})
+
+describe('kross:intersect:paginate', () => {
+  let dataDir, server, baseUrl
+
+  const overlay = { type: 'geometry', value: polygon(0, 0, 12, 12) }
+  const intersect = (body) => post(`${baseUrl}/intersect`, { output: { dataset: 'squares' }, overlay, ...body })
+
+  beforeAll(async () => {
+    const data = await createDataDir()
+    dataDir = data.dataDir;
+    ({ server, baseUrl } = await startServer({
+      providers: duckdbProviders(data.squares),
+      paginate: { default: { intersect: 1 }, max: { intersect: 2 } }
+    }))
+  })
+
+  afterAll(async () => {
+    await stopServer(server)
+    removeDataDir(dataDir)
+  })
+
+  it('applies the default limit', async () => {
+    expect((await (await intersect({})).json()).features).toHaveLength(1)
+  })
+
+  it('caps the limit', async () => {
+    expect((await (await intersect({ limit: 10 })).json()).features).toHaveLength(2)
+  })
+})

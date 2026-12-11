@@ -8,6 +8,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 export default mergeConfig(baseConfig, defineConfig({
   root: __dirname,
   test: {
-    name: 'service-kross'
+    name: 'service-kross',
+    env: {
+      NODE_CONFIG_DIR: './test/config'
+    }
   }
 }))

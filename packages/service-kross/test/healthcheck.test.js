@@ -1,34 +1,47 @@
-import { beforeAll, afterAll, describe, it, expect } from 'vitest'
-import { createServer } from '../src/server.js'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, it, beforeAll, afterAll, afterEach, expect, vi } from 'vitest'
+import { startServer, stopServer } from './helpers.js'
 
-describe('healthcheck', () => {
-  let server
-  let baseUrl
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const packageInfo = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json')))
+
+describe('kross:healthcheck', () => {
+  let server, baseUrl
 
   beforeAll(async () => {
-    server = await createServer()
-    const app = server.app
-    baseUrl = `http://localhost:${app.get('port')}${app.get('apiPath')}`
+    ({ server, baseUrl } = await startServer())
   })
 
   afterAll(async () => {
-    await server.app.teardown()
-    server.close()
+    await stopServer(server)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('returns service name and version', async () => {
     const response = await fetch(`${baseUrl}/healthcheck`)
     expect(response.status).toBe(200)
-    const body = await response.json()
-    expect(body.name).toBe('service-kross')
-    expect(body.version).toBeDefined()
+    expect(await response.json()).toEqual({ name: 'service-kross', version: packageInfo.version })
   })
 
-  it('includes buildNumber when BUILD_NUMBER is set', async () => {
-    process.env.BUILD_NUMBER = '42'
-    const response = await fetch(`${baseUrl}/healthcheck`)
-    const body = await response.json()
+  it('allows to override the version', async () => {
+    vi.stubEnv('VERSION', '1.2.3-custom')
+    const body = await (await fetch(`${baseUrl}/healthcheck`)).json()
+    expect(body.version).toBe('1.2.3-custom')
+  })
+
+  it('includes build number when set', async () => {
+    vi.stubEnv('BUILD_NUMBER', '42')
+    const body = await (await fetch(`${baseUrl}/healthcheck`)).json()
     expect(body.buildNumber).toBe('42')
-    delete process.env.BUILD_NUMBER
+  })
+
+  it('returns not found on unknown routes', async () => {
+    const response = await fetch(`${baseUrl}/unknown`)
+    expect(response.status).toBe(404)
   })
 })
