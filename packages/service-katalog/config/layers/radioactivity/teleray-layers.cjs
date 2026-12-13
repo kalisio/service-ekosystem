@@ -159,9 +159,9 @@ module.exports = function ({ wmtsUrl, tmsUrl, wmsUrl, wcsUrl, k2Url, s3Url }) {
         ]
       },
       tooltip: {
-        template: `<%= properties.name %></br>
+        template: `<%= properties.publicName %></br>
                     <% if (_.has(properties, 'doseRateRaw')) { %><%= Units.format(properties.doseRateRaw, 'nsvh') %></br>
-                    <%= Time.format(properties.measureDateFormatted, 'time.long') + ' - ' + Time.format(properties.measureDateFormatted, 'date.short') %><% } %>`
+                    <%= Time.format(properties.measurementDate, 'time.long') + ' - ' + Time.format(properties.measurementDate, 'date.short') %><% } %>`
       }
     },
     cesium: {
