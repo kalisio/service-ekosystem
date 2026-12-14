@@ -1,7 +1,7 @@
 import _ from 'lodash'
 import makeDebug from 'debug'
 import { DuckDBInstance } from '@duckdb/node-api'
-import { filterSources, quoteIdentifier, quoteLiteral, cql2sql } from '../utils.js'
+import { filterSources, quoteIdentifier, quoteLiteral, cql2sql, toJsonSchema } from '../utils.js'
 
 const debug = makeDebug('core-service:providers:duckdb')
 
@@ -154,6 +154,11 @@ export async function createDuckDBProvider ({ config, app = {} }) {
   // Make sure we deal with plain objects and not node-config ones
   const { settings = {}, s3, datasets: datasetsConfig = {} } = _.cloneDeep(config)
 
+  const datasets = _.map(datasetsConfig, (dataset, name) => ({ geometry: 'geometry', ...dataset, name }))
+  debug(`DuckDB provider: found ${datasets.length} datasets`, _.map(datasets, 'name'))
+  // These are just dataset names prefixed with duckb:
+  const sources = datasets.map((dataset) => ({ name: `duckdb:${dataset.name}`, dataset }))
+
   const instance = await DuckDBInstance.create(':memory:')
   // Extensions and secrets are bound to the instance so that we setup them once
   const connection = await instance.connect()
@@ -167,17 +172,26 @@ export async function createDuckDBProvider ({ config, app = {} }) {
   try {
     await connection.run(sql.join('\n'))
     if (s3) await connection.run(createS3SecretStatement(s3))
+
+    // Build schemas for datasets
+    for (const dataset of datasets) {
+      const reader = await connection.runAndReadAll(`DESCRIBE SELECT * FROM ${getDatasetRelation(dataset)}`)
+      const columns = reader
+        .getRowObjects()
+        .filter(row => (row.column_name !== dataset.geometry && row.column_name !== `${dataset.geometry}_bbox`))
+        .map(row => ({
+          name: row.column_name,
+          type: row.column_type
+        }))
+
+      dataset.schema = toJsonSchema({ url: dataset.url, columns })
+    }
   } catch (error) {
     instance.closeSync()
     throw error
   } finally {
     connection.closeSync()
   }
-
-  const datasets = _.map(datasetsConfig, (dataset, name) => ({ geometry: 'geometry', ...dataset, name }))
-  debug(`DuckDB provider: found ${datasets.length} datasets`, _.map(datasets, 'name'))
-
-  const sources = datasets.map((dataset) => ({ name: `duckdb:${dataset.name}`, dataset }))
 
   // A few helpers
   // -------------
@@ -204,7 +218,9 @@ export async function createDuckDBProvider ({ config, app = {} }) {
     name: 'DuckDB',
 
     capabilities ({ operation }) {
-      return sources.map(source => source.name)
+      // geocoding operations, expect provider:sourceName
+      if (operation === 'forward' || operation === 'reverse') { return sources.map(source => source.name) }
+      if (operation === 'intersect') { return datasets.map(dataset => dataset.schema) }
     },
 
     hasDataset (name) {

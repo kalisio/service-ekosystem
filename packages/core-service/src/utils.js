@@ -2,6 +2,7 @@ import _ from 'lodash'
 import { minimatch } from 'minimatch'
 
 export * from './utils.cql.js'
+export * from './utils.duckdb.js'
 
 // const GEOMETRY_TYPES = ['Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon', 'GeometryCollection']
 
