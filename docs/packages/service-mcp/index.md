@@ -123,12 +123,18 @@ module.exports = {
         forwardToken: false,
         // Added to requests, eg a service token as query parameter or as bearer token
         query: { jwt: 'service-token' },
-        headers: {}
+        headers: {},
+        // Delay in milliseconds to wait for the responses of the service, 30s by default
+        timeout: 30000,
+        // Delay in milliseconds before requesting again a service which cannot be reached, 60s by default
+        retryDelay: 60000
       }
     }
   }
 }
 ```
+
+A provider whose service cannot be reached, eg its host cannot be resolved, the connection is refused or its definition is not received within the timeout, is considered as unavailable until the retry delay is elapsed: it provides no tools, its tools return an `Unavailable` error and the healthcheck reports it with `available: false`. Other errors, eg an invalid token, do not make it unavailable.
 
 Commands are created with the OpenAPI utilities of [feathers-commands](https://kalisio.github.io/feathers-ekosystem/packages/feathers-commands), each operation becoming a command named after its operation ID, eg `kfs_getFeatures`:
 
