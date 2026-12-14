@@ -38,6 +38,8 @@ module.exports = {
     // - include/exclude: IDs of the operations to include and/or exclude, all of them by default
     // - forwardToken: forward the access token of the caller as bearer token, true by default
     // - headers and query: added to requests, eg a service token
+    // - timeout: delay in milliseconds to wait for the responses of the service, 30s by default
+    // - retryDelay: delay in milliseconds before requesting again a service which cannot be reached, eg not deployed or not responding, 60s by default
     OpenApi: {
       kfs: process.env.KFS_URL && {
         url: process.env.KFS_URL,

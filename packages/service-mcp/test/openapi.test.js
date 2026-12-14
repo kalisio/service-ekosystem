@@ -27,6 +27,8 @@ function createKfsStub () {
       if (url.pathname === '/kfs/definition') {
         return (stub.definitionStatus === 200 ? send(200, kfsDefinition) : send(stub.definitionStatus, { name: 'NotAuthenticated', message: 'Not authenticated' }))
       }
+      // Never responds, as a service which hangs
+      if (url.pathname === '/slow/definition') return
       if (url.pathname === '/kfs/collections/missing') return send(404, { name: 'NotFound', message: 'Cannot find layer for collection missing' })
       if (url.pathname === '/kfs/healthcheck') return send(503, 'Unavailable')
       send(200, { path: url.pathname })
@@ -70,6 +72,8 @@ describe('openapi', () => {
 
   afterAll(async () => {
     await hub.teardown()
+    // Requests never responded to keep their connection open
+    stub.server.closeAllConnections()
     await new Promise(resolve => stub.server.close(resolve))
   })
 
@@ -96,9 +100,9 @@ describe('openapi', () => {
   it('loads definitions on first use and again on failure', async () => {
     expect(await (await fetch(`${hubUrl}/healthcheck`)).json()).toEqual({
       providers: [
-        { key: 'kfs', path: 'openapi/kfs/commands', type: 'openapi' },
-        { key: 'kfsq', path: 'openapi/kfsq/commands', type: 'openapi' },
-        { key: 'kfsh', path: 'openapi/kfsh/commands', type: 'openapi' }
+        { key: 'kfs', path: 'openapi/kfs/commands', type: 'openapi', available: true },
+        { key: 'kfsq', path: 'openapi/kfsq/commands', type: 'openapi', available: true },
+        { key: 'kfsh', path: 'openapi/kfsh/commands', type: 'openapi', available: true }
       ]
     })
     stub.definitionStatus = 401
@@ -180,5 +184,48 @@ describe('openapi', () => {
     const excluded = await client.callTool({ name: 'kfsh_getFeatures', arguments: { collectionId: 'layer' } })
     expect(excluded.content[0].text).toBe('NotFound: Command getFeatures does not exist')
     await client.close()
+  })
+
+  it('ignores providers which cannot be reached until the retry delay is elapsed', async () => {
+    // Find a free port then release it so that the service cannot be reached, as when it is not deployed
+    const unreachableServer = http.createServer()
+    await new Promise(resolve => unreachableServer.listen(0, resolve))
+    const unreachablePort = unreachableServer.address().port
+    await new Promise(resolve => unreachableServer.close(resolve))
+    const retryDelay = 200
+    const unreachableHub = await createServer({
+      port: 0,
+      distribution: null,
+      providers: {
+        OpenApi: {
+          kfs: { url: `${stubUrl}/kfs`, include: ['getLandingPage'] },
+          unreachable: { url: `http://localhost:${unreachablePort}/kfs`, retryDelay },
+          // Not responding in time
+          slow: { url: `${stubUrl}/slow`, timeout: 100, retryDelay }
+        }
+      }
+    }, { listen: false, logger: silentLogger })
+    const unreachableHubServer = await unreachableHub.listen(0)
+    const unreachableHubUrl = `http://localhost:${unreachableHubServer.address().port}`
+    const getHealthcheck = async () => (await (await fetch(`${unreachableHubUrl}/healthcheck`)).json()).providers
+    const client = new Client({ name: 'test', version: '1.0.0' })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${unreachableHubUrl}/mcp`), { requestInit: { headers: { authorization: 'Bearer caller-token' } } }))
+    // Available until it is used
+    expect(_.find(await getHealthcheck(), { key: 'unreachable' }).available).toBe(true)
+    expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(['kfs_getLandingPage'])
+    expect(_.map(await getHealthcheck(), provider => _.pick(provider, ['key', 'available']))).toEqual([
+      { key: 'kfs', available: true },
+      { key: 'unreachable', available: false },
+      { key: 'slow', available: false }
+    ])
+    const result = await client.callTool({ name: 'unreachable_getLandingPage', arguments: {} })
+    expect(result.content[0].text).toBe('Unavailable: Provider unreachable is not available')
+    // Available again once the retry delay is elapsed, then unavailable again as the service still cannot be reached
+    await new Promise(resolve => setTimeout(resolve, retryDelay + 50))
+    expect(_.find(await getHealthcheck(), { key: 'unreachable' }).available).toBe(true)
+    expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(['kfs_getLandingPage'])
+    expect(_.find(await getHealthcheck(), { key: 'unreachable' }).available).toBe(false)
+    await client.close()
+    await unreachableHub.teardown()
   })
 })
