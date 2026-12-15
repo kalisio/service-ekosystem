@@ -73,8 +73,8 @@ function toGeometry (row) {
 }
 
 function toGeometryCollection (rows) {
-  if (!rows) return {}
-  return rows > 1
+  if (_.isEmpty(rows)) return {}
+  return rows.length > 1
     ? { type: 'GeometryCollection', geometries: rows.map((row) => toGeometry(row)) }
     : toGeometry(rows[0])
 }

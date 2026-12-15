@@ -24,6 +24,19 @@ module.exports = {
   },
   providers: {
     // If value is false-ish the provider won't be instanciated
+    // Kazarr: process.env.KAZARR_URL && {
+    //   url: process.env.KAZARR_URL,
+    //   // Given as 'jwt' query parameter when Kazarr is behind the gateway
+    //   token: process.env.KAZARR_TOKEN,
+    //   // Used when the output dataset is not found in any provider
+    //   isDefault: true,
+    //   // Datasets are retrieved from Kazarr at startup unless listed here (as names or { name: defaultExtractParameters })
+    //   // datasets: ['meteo-france/arome'],
+    //   // Optional interval (ms) to refresh the datasets retrieved from Kazarr
+    //   refreshInterval: 10 * 60 * 1000,
+    //   // Default extraction parameters forwarded to Kazarr, overriden by the request 'output' object
+    //   extract: {}
+    // },
     // DuckDB: {
     //   // DuckDB instance settings, see https://duckdb.org/docs/stable/configuration/overview
     //   settings: { threads: '4', memory_limit: '1GB' },
