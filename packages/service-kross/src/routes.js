@@ -33,6 +33,11 @@ export default async function (app) {
     res.json(response)
   })
 
+  app.get(`${apiPath}/definition`, (req, res) => {
+    debug(`${req.method} ${req.originalUrl}`)
+    res.sendFile(path.join(__dirname, '..', 'openapi.json'))
+  })
+
   app.get(`${apiPath}/capabilities/:operation`, asyncHandler(async (req, res) => {
     const operation = req.params.operation
     if (!OPERATIONS.includes(operation)) throw new errors.BadRequest(`Unsupported operation ${operation}`)
