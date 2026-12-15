@@ -220,7 +220,7 @@ export async function createDuckDBProvider ({ config, app = {} }) {
     capabilities ({ operation }) {
       // geocoding operations, expect provider:sourceName
       if (operation === 'forward' || operation === 'reverse') { return sources.map(source => source.name) }
-      if (operation === 'intersect') { return datasets.map(dataset => dataset.schema) }
+      if (operation === 'intersect') { return datasets.map(dataset => ({ name: dataset.name, schema: dataset.schema })) }
     },
 
     hasDataset (name) {

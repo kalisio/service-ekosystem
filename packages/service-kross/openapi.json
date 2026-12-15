@@ -72,7 +72,7 @@
       "get": {
         "tags": ["Capabilities"],
         "summary": "List the sources available for an operation",
-        "description": "Lists the sources exposed by the providers supporting the given operation, in the providers order. A source is named after its dataset, prefixed by the provider name (e.g. `duckdb:communes`).",
+        "description": "Lists the sources exposed by the providers supporting the given operation, in the providers order. A source is named after its dataset (e.g. `communes`).",
         "operationId": "capabilities",
         "parameters": [
           {
@@ -98,9 +98,20 @@
                     "sources": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "object",
+                        "required": ["name","schema"],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                            "description": "Dataset name"
+                          },
+                          "schema": {
+                            "$ref": "https://json-schema.org/draft/2020-12/schema"
+                            "description": "Dataset schema defining which properties are available"
+                          }
+                        }
                       },
-                      "example": ["duckdb:communes", "duckdb:departements"]
+                      "example": ["communes", "departements"]
                     }
                   }
                 }
