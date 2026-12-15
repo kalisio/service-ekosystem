@@ -54,6 +54,12 @@ module.exports = {
         // Use the service token if any, otherwise the token of the caller
         forwardToken: !process.env.KAZARR_TOKEN,
         query: process.env.KAZARR_TOKEN ? { jwt: process.env.KAZARR_TOKEN } : {}
+      },
+      kross: process.env.KROSS_URL && {
+        url: process.env.KROSS_URL,
+        // Use the service token if any, otherwise the token of the caller
+        forwardToken: !process.env.KROSS_TOKEN,
+        query: process.env.KROSS_TOKEN ? { jwt: process.env.KROSS_TOKEN } : {}
       }
       // Other: { url: 'https://some.url/api', definition: '/openapi.json', include: ['search'], forwardToken: false, headers: { Authorization: 'Bearer eyblablabla' } }
     }
