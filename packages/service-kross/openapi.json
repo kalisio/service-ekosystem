@@ -259,15 +259,9 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection"]
+            "enum": ["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"]
           },
-          "coordinates": {},
-          "geometries": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Geometry"
-            }
-          }
+          "coordinates": {}
         }
       },
       "Cql2Json": {
