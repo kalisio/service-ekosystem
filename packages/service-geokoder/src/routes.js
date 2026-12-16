@@ -32,6 +32,10 @@ export default function (app) {
     res.json(response)
   })
 
+  app.get(`${apiPath}/definition`, (req, res) => {
+    res.sendFile(path.join(__dirname, '..', 'openapi.json'))
+  })
+
   app.get(`${apiPath}/capabilities/:operation`, async (req, res, next) => {
     const operation = _.get(req, 'params.operation')
     const options = { operation }
