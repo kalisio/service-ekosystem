@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "service-kross",
-    "description": "Kalisio geometrical intersection service over multiple data providers.\n\nkross finds the features intersecting an input geometry or CQL2-JSON filter across a set of sources, each one served by a provider (DuckDB reading GeoParquet or GDAL formats from object storage, HTTP or local files).\n\nRoutes are mounted under the configurable API prefix (`API_PREFIX`, default `/api`); the gateway takes care of the prefix.",
+    "description": "Kalisio geometrical intersection service.\n\nkross finds the features of a dataset intersecting an input geometry or the features selected by a CQL2-JSON filter, datasets being served by DuckDB reading GeoParquet or GDAL formats from object storage, HTTP or local files.\n\nRoutes are mounted under the configurable API prefix (`API_PREFIX`, default `/api`); the gateway takes care of the prefix.",
     "version": "1.0.0"
   },
   "servers": [
@@ -20,6 +20,10 @@
     {
       "name": "Health",
       "description": "Service status"
+    },
+    {
+      "name": "Definition",
+      "description": "API definition"
     },
     {
       "name": "Capabilities",
@@ -68,11 +72,31 @@
         }
       }
     },
+    "/definition": {
+      "get": {
+        "tags": ["Definition"],
+        "summary": "OpenAPI definition of the service",
+        "description": "Returns this OpenAPI document.",
+        "operationId": "definition",
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3 document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/capabilities/{operation}": {
       "get": {
         "tags": ["Capabilities"],
         "summary": "List the sources available for an operation",
-        "description": "Lists the sources exposed by the providers supporting the given operation, in the providers order. A source is named after its dataset (e.g. `communes`).",
+        "description": "Lists the datasets available for the given operation, in configuration order, with the JSON schema of their properties. Provider errors are logged and result in an empty list rather than an error response.",
         "operationId": "capabilities",
         "parameters": [
           {
@@ -98,22 +122,27 @@
                     "sources": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "required": ["name","schema"],
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "description": "Dataset name"
-                          },
-                          "schema": {
-                            "$ref": "https://json-schema.org/draft/2020-12/schema",
-                            "description": "Dataset schema defining which properties are available"
-                          }
-                        }
-                      },
-                      "example": ["communes", "departements"]
+                        "$ref": "#/components/schemas/DatasetSource"
+                      }
                     }
                   }
+                },
+                "example": {
+                  "sources": [
+                    {
+                      "name": "communes",
+                      "schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "title": "communes.parquet",
+                        "type": "object",
+                        "properties": {
+                          "nom_officiel": { "type": "string" },
+                          "code_insee": { "type": "string" },
+                          "population": { "type": "integer" }
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -141,7 +170,7 @@
       "post": {
         "tags": ["Intersection"],
         "summary": "Intersect an overlay with a source dataset",
-        "description": "Computes the features of the `output` dataset intersecting the `overlay`.\n\nThe overlay is either a GeoJSON geometry or a CQL2-JSON filter selecting features of a dataset. When the overlay and the output are served by different providers, the overlay is extracted first, then intersected with the output.\n\nResults are limited to `limit` features (default `paginate.default.intersect`, 1000, capped by `paginate.max.intersect`, 10000). Each returned feature carries a `kross` annotation with the name of the source dataset that produced it. Provider errors are logged and result in an empty collection rather than an error response.",
+        "description": "Computes the features of the `output` dataset intersecting the `overlay`.\n\nThe overlay is either a GeoJSON geometry or a CQL2-JSON filter selecting features of a dataset (which may be the output dataset itself). Output features can be further filtered with `output.query` and their properties selected with `output.project`.\n\nResults are limited to `limit` features (default `paginate.default.intersect`, 1000, capped by `paginate.max.intersect`, 10000). Each returned feature carries a `kross` annotation with the name of the output dataset.\n\nRequest bodies are not validated yet: invalid inputs and provider errors are logged and result in an empty collection rather than an error response (e.g. unknown dataset or property, unsupported CQL2 operator).",
         "operationId": "intersect",
         "requestBody": {
           "required": true,
@@ -172,7 +201,11 @@
                   "summary": "CQL2-JSON overlay",
                   "value": {
                     "output": {
-                      "dataset": "communes"
+                      "dataset": "communes",
+                      "query": {
+                        "op": ">",
+                        "args": [{ "property": "population" }, 10000]
+                      }
                     },
                     "overlay": {
                       "type": "cql2-json",
@@ -202,7 +235,7 @@
             }
           },
           "400": {
-            "description": "Invalid request, e.g. a non-positive limit",
+            "description": "Invalid request: a limit that is not a positive integer",
             "content": {
               "application/json": {
                 "schema": {
@@ -267,10 +300,47 @@
       },
       "Cql2Json": {
         "type": "object",
-        "description": "OGC CQL2-JSON filter expression: `{ op, args }` nodes, property references (`{ property }`), literals and geometry values. Supported operators include comparisons (`=`, `<>`, `<`, `<=`, `>`, `>=`), boolean logic (`and`, `or`, `not`), arithmetic, `like`, `between`, `in` and spatial operators (`s_intersects`, `s_within`, `s_contains`, ...).",
+        "description": "OGC CQL2-JSON filter expression: `{ op, args }` nodes, property references (`{ property }`, letters, digits, `_` and `.` only), literals, `{ timestamp }`, `{ date }` and GeoJSON geometry values. Supported operators: comparisons (`=`, `<>`, `<`, `<=`, `>`, `>=`), boolean logic (`and`, `or`, `not`), arithmetic (`+`, `-`, `*`, `/`, `%`, `div`, `^`), `isnull`, `like`, `between`, `in`, `casei`, `accenti`, array operators (`a_contains`, `a_containedby`, `a_overlaps`, `a_equals`) and spatial operators (`s_intersects`, `s_equals`, `s_disjoint`, `s_touches`, `s_within`, `s_overlaps`, `s_crosses`, `s_contains`).",
         "example": {
           "op": "=",
           "args": [{ "property": "name" }, "Beta"]
+        }
+      },
+      "DatasetSource": {
+        "type": "object",
+        "description": "DuckDB source",
+        "required": ["name", "schema"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Dataset name, as declared in the provider configuration",
+            "example": "communes"
+          },
+          "schema": {
+            "type": "object",
+            "description": "JSON Schema (draft 2020-12) of the dataset properties, derived from its columns (geometry and geometry bounding box columns excluded). `title` is the dataset file name.",
+            "required": ["$schema", "title", "type", "properties"],
+            "properties": {
+              "$schema": {
+                "type": "string",
+                "example": "https://json-schema.org/draft/2020-12/schema"
+              },
+              "title": {
+                "type": "string",
+                "example": "communes.parquet"
+              },
+              "type": {
+                "type": "string",
+                "enum": ["object"]
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object"
+                }
+              }
+            }
+          }
         }
       },
       "Cql2OverlayValue": {
@@ -293,17 +363,24 @@
           "output": {
             "type": "object",
             "required": ["dataset"],
+            "description": "Output dataset, the one whose features are returned",
             "properties": {
               "dataset": {
                 "type": "string",
-                "description": "Name of the dataset to intersect, as declared in the provider configuration. When no dataset matches, the default provider is used if any."
+                "description": "Name of the dataset to intersect, as declared in the provider configuration and listed by `/capabilities/intersect`. An unknown dataset results in an empty collection."
               },
               "project": {
                 "type": "array",
-                "description": "List of dataset's properties to include in output response",
+                "description": "Properties to include in the output features, replacing the properties configured for the dataset",
                 "items": {
                   "type": "string"
                 }
+              },
+              "query": {
+                "description": "CQL2-JSON filter applied to the output features",
+                "allOf": [
+                  { "$ref": "#/components/schemas/Cql2Json" }
+                ]
               }
             }
           },
@@ -329,7 +406,7 @@
             "type": "integer",
             "minimum": 1,
             "default": 1000,
-            "description": "Maximum number of features to return, capped by the `paginate.max.intersect` configuration (10000 by default)"
+            "description": "Maximum number of features to return, capped by the `paginate.max.intersect` configuration (10000 by default). Numeric strings are accepted and converted to integers."
           }
         }
       },
@@ -347,7 +424,7 @@
           "properties": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Columns of the output dataset. BIGINT values are serialized as strings.",
+            "description": "Columns of the output dataset, restricted to `output.project` or to the configured dataset properties. BIGINT values are serialized as strings.",
             "example": {
               "name": "Alpha",
               "code": 1

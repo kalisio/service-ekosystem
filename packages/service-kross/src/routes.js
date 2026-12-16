@@ -60,6 +60,7 @@ export default async function (app) {
 
     // body needs an 'output'
     // output must contain a 'dataset'
+    // output may contain a 'query' that would be a cql2-json filter to fiter output features
     // output may contain additional filtering parameters for the provider to perform intersection post process computations
     // body needs an 'overlay'
     // overlay must contain 'type' that can be 'cql2-json' or 'geometry'
