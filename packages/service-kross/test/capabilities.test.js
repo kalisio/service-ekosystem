@@ -18,7 +18,48 @@ describe('kross:capabilities', () => {
   it('lists intersection sources', async () => {
     const response = await fetch(`${baseUrl}/capabilities/intersect`)
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ sources: ['duckdb:squares', 'duckdb:squares-names'] })
+    expect(await response.json()).toEqual({
+      sources: [
+        {
+          name: 'squares',
+          schema: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            properties: {
+              code: {
+                type: 'integer'
+              },
+              name: {
+                type: 'string'
+              },
+              population: {
+                type: 'integer'
+              }
+            },
+            title: 'squares.parquet',
+            type: 'object'
+          }
+        },
+        {
+          name: 'squares-names',
+          schema: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            properties: {
+              code: {
+                type: 'integer'
+              },
+              name: {
+                type: 'string'
+              },
+              population: {
+                type: 'integer'
+              }
+            },
+            title: 'squares.parquet',
+            type: 'object'
+          }
+        }
+      ]
+    })
   })
 
   it('rejects unsupported operations', async () => {

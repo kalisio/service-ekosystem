@@ -37,7 +37,46 @@ describe('kross:providers', () => {
     expect(app.logger.error).not.toHaveBeenCalled()
     const providers = Providers.get(app)
     expect(providers.map(provider => provider.name)).toEqual(['DuckDB'])
-    expect(providers[0].capabilities({ operation: 'intersect' })).toEqual(['duckdb:squares', 'duckdb:squares-names'])
+    expect(providers[0].capabilities({ operation: 'intersect' })).toEqual([
+      {
+        name: 'squares',
+        schema: {
+          $schema: 'https://json-schema.org/draft/2020-12/schema',
+          properties: {
+            code: {
+              type: 'integer'
+            },
+            name: {
+              type: 'string'
+            },
+            population: {
+              type: 'integer'
+            }
+          },
+          title: 'squares.parquet',
+          type: 'object'
+        }
+      },
+      {
+        name: 'squares-names',
+        schema: {
+          $schema: 'https://json-schema.org/draft/2020-12/schema',
+          properties: {
+            code: {
+              type: 'integer'
+            },
+            name: {
+              type: 'string'
+            },
+            population: {
+              type: 'integer'
+            }
+          },
+          title: 'squares.parquet',
+          type: 'object'
+        }
+      }
+    ])
 
     const close = vi.spyOn(providers[0], 'close')
     await Providers.close(app)
