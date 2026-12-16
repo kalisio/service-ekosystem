@@ -261,15 +261,20 @@ export async function createDuckDBProvider ({ config, app = {} }) {
       sql.push(...indentSql(overlaySql, 2))
       sql.push(')')
       sql.push(...outputSql)
-      sql.push('JOIN overlay ON')
+      sql.push('JOIN overlay')
       // FIXME: use dataset eometry column to build bbox props
-      sql.push('    output.geom_bbox.xmin <= overlay.xmax')
-      sql.push('AND output.geom_bbox.xmax >= overlay.xmin')
-      sql.push('AND output.geom_bbox.ymin <= overlay.ymax')
-      sql.push('AND output.geom_bbox.ymax >= overlay.ymin')
-      sql.push('AND ST_Intersects(output.geom, overlay.geom)')
-      if (limit) sql.push(`LIMIT ${limit}`)
+      sql.push('   ON output.geom_bbox.xmin <= overlay.xmax')
+      sql.push('  AND output.geom_bbox.xmax >= overlay.xmin')
+      sql.push('  AND output.geom_bbox.ymin <= overlay.ymax')
+      sql.push('  AND output.geom_bbox.ymax >= overlay.ymin')
+      sql.push('  AND ST_Intersects(output.geom, overlay.geom)')
       params.push(...overlayParams, ...outputParams)
+      if (output.query) {
+        const { sql: filterSql, params: filterParams } = cql2sql(output.query)
+        sql.push(`WHERE ${filterSql}`)
+        params.push(...filterParams)
+      }
+      if (limit) sql.push(`LIMIT ${limit}`)
 
       const rows = await runQuery(sql, params)
       if (profile) {
