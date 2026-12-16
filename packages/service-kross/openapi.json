@@ -330,11 +330,6 @@
             "minimum": 1,
             "default": 1000,
             "description": "Maximum number of features to return, capped by the `paginate.max.intersect` configuration (10000 by default)"
-          },
-          "profile": {
-            "type": "string",
-            "enum": ["explain", "analyze"],
-            "description": "Query profiling mode for debugging: the provider profiles the query and an empty FeatureCollection is returned"
           }
         }
       },
