@@ -155,7 +155,8 @@
                   "summary": "Geometry overlay",
                   "value": {
                     "output": {
-                      "dataset": "communes"
+                      "dataset": "communes",
+                      "project": [ "nom_officiel", "code_insee" ]
                     },
                     "overlay": {
                       "type": "geometry",
@@ -296,6 +297,13 @@
               "dataset": {
                 "type": "string",
                 "description": "Name of the dataset to intersect, as declared in the provider configuration. When no dataset matches, the default provider is used if any."
+              },
+              "project": {
+                "type": "array"
+                "description": "List of dataset's properties to include in output response",
+                "items": {
+                  "type": "string"
+                }
               }
             }
           },
