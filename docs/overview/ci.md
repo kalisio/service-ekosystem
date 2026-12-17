@@ -8,7 +8,7 @@
 |---------|--------------|
 | `push` on **`master`** | tests + images published with the `dev` tag |
 | `push` on **any other branch** | tests + images published with a `dev-<branch>` tag |
-| `push` of a **release tag** `@<scope>/<pkg>@<ver>` | the image is published with the version as tag |
+| `push` of a **release tag** `@<scope>/<pkg>@<ver>` | the image is published with the version as tag, and as `latest` if it is the highest stable version |
 | **manual** (`workflow_dispatch`) | run any job on demand: `run_tests`, `additional_tests`, `build_docs`, `build_package` |
 
 ## Jobs
@@ -47,7 +47,18 @@ Phase **1** is the heart of it & the whole CI's core idea: **`pnpm --filter` pic
 | push on **`master`** | the changed packages `--filter=./packages/<pkg>` (or `--filter=./packages/service-*` if a shared file changed) | `dev` |
 | push on **another branch** | same | `dev-<branch>` |
 | **manual** | the packages you pick `--filter=./packages/<pkg>` | `dev` / `dev-<branch>` |
-| **release tag** (e.g `@…/service-kapture@1.6.0`) | that one package `--filter=./packages/<pkg>` | the version (e.g `1.6.0`) |
+| **release tag** (e.g `@…/service-kapture@1.6.0`) | that one package `--filter=./packages/<pkg>` | the version (e.g `1.6.0`), plus `latest` |
+
+:::info Image tags
+| Tag | Meaning |
+|-----|---------|
+| `dev` | latest image from continuous development (`master`) |
+| `dev-<custom>` | latest image from another branch |
+| `M.m.p` | a precise released version |
+| `latest` | latest stable released version |
+
+`latest` is only moved when the released version is the **highest stable version** of the package (checked by kash's `is_latest_release` against the git tags): a patch released on an older version, or a pre-release, never moves it.
+:::
 
 :::tip Several packages
 one `--filter` each — e.g. `--filter=./packages/service-kapture --filter=./packages/service-k2`
