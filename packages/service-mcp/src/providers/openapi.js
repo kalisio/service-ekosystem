@@ -52,6 +52,8 @@ function createOpenApiProvider (app, key, proxy, retryDelay) {
     key,
     path,
     type: 'openapi',
+    // Not forwarded when a service token is used instead
+    forwardsCallerToken: proxy.forwardToken,
     service: {
       find: async (params) => (await getService(params)).find(params),
       create: async (data, params) => (await getService(params)).create(data, params)

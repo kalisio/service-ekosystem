@@ -189,6 +189,7 @@ describe('service-mcp', () => {
     expect(requireCallerTokens({ 'kano-authorization': 'Bearer y', 'kfs-authorization': 'bearer z', 'content-type': 'application/json' }))
       .toEqual({ accessToken: null, providerTokens: { kano: 'y', kfs: 'z' } })
     expect(() => requireCallerTokens({})).toThrow('An access token is required')
+    expect(requireCallerTokens({}, false)).toEqual({ accessToken: null, providerTokens: {} })
     // Bearer scheme required like the Authorization header, the standard Proxy-Authorization header is not a provider token
     expect(() => requireCallerTokens({ authorization: 'Basic x', 'kfs-authorization': 'z', 'proxy-authorization': 'Bearer p' })).toThrow('An access token is required')
   })

@@ -48,8 +48,11 @@ export function setupMcpRoute (app) {
   const { path } = app.get('mcp')
   app.post(path, async (request, response) => {
     try {
+      // A token is required as soon as a provider forwards the token of the caller, otherwise MCP clients
+      // would try to authenticate with OAuth, which is not supported, eg when all providers use service tokens
+      const tokenRequired = _.some(Array.from(app.get('providersRegistry').values()), 'forwardsCallerToken')
       // Read by the transport and given to request handlers as extra.authInfo
-      const { accessToken, providerTokens } = requireCallerTokens(request.headers)
+      const { accessToken, providerTokens } = requireCallerTokens(request.headers, tokenRequired)
       request.auth = { token: accessToken, clientId: 'unknown', scopes: [], extra: { providerTokens } }
     } catch (error) {
       // Tells MCP clients to authenticate

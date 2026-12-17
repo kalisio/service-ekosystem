@@ -31,11 +31,11 @@ function getProviderTokens (headers) {
 // Tokens of the caller: the bearer token of the Authorization header, forwarded to providers by default,
 // and the tokens given for some providers in <Provider key>-Authorization headers, eg Kano-Authorization or Kfs-Authorization.
 // The hub does not verify access tokens, it only requires at least one to forward it to applications and services
-// which authenticate and authorise the caller with their own rules.
-export function requireCallerTokens (headers) {
+// which authenticate and authorise the caller with their own rules, unless not required, eg when providers only use service tokens.
+export function requireCallerTokens (headers, required = true) {
   const accessToken = getBearerToken(_.get(headers, 'authorization'))
   const providerTokens = getProviderTokens(headers)
-  if (!accessToken && _.isEmpty(providerTokens)) throw new NotAuthenticated('An access token is required')
+  if (required && !accessToken && _.isEmpty(providerTokens)) throw new NotAuthenticated('An access token is required')
   return { accessToken, providerTokens }
 }
 

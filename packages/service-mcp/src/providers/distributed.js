@@ -15,12 +15,14 @@ function getCallerParams (accessToken) {
 
 // A provider is an application publishing its commands service. The hub keeps no command:
 // they are listed by the application on behalf of each caller and executed by name.
+// Applications authenticate the caller so that its token is forwarded, unless the provider uses its own token, eg a service token.
 export function createDistributedProvider (settings) {
-  const { key, path, service, type = 'distributed' } = settings
+  const { key, path, service, type = 'distributed', forwardsCallerToken = true } = settings
   if (!service) throw new Error(`Provider ${key} requires its commands service`)
   return {
     key,
     path,
+    forwardsCallerToken,
     // Commands the application allows to the caller
     async listCommands (accessToken) {
       return service.find(getCallerParams(accessToken))

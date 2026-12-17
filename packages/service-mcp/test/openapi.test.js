@@ -228,4 +228,18 @@ describe('openapi', () => {
     await client.close()
     await unreachableHub.teardown()
   })
+
+  it('does not require a caller token when providers use service tokens', async () => {
+    const serviceTokenHub = await createServer({
+      port: 0,
+      distribution: null,
+      providers: { OpenApi: { kfsq: { url: `${stubUrl}/kfs`, include: ['describeCollection'], forwardToken: false, query: { jwt: 'service-token' } } } }
+    }, { listen: false, logger: silentLogger })
+    const serviceTokenHubServer = await serviceTokenHub.listen(0)
+    const client = new Client({ name: 'test', version: '1.0.0' })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`http://localhost:${serviceTokenHubServer.address().port}/mcp`)))
+    expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(['kfsq_describeCollection'])
+    await client.close()
+    await serviceTokenHub.teardown()
+  })
 })
