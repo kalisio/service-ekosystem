@@ -104,7 +104,7 @@ Build the Docker image (from the package directory):
 pnpm build
 ```
 
-This produces `service-geokatcher:latest` using the monorepo root as the build context. Override the tag with the
+This produces `service-geokatcher:dev` using the monorepo root as the build context. Override the tag with the
 `TAG` environment variable.
 
 ## Deploying

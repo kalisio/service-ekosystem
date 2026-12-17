@@ -126,7 +126,7 @@ Build the Docker image (from the package directory):
 pnpm build
 ```
 
-This produces `service-trakkar:latest` using the monorepo root as the build
+This produces `service-trakkar:dev` using the monorepo root as the build
 context (`docker build -f ./Dockerfile ../..`). Override the tag with the `TAG`
 environment variable.
 
