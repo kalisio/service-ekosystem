@@ -4,7 +4,7 @@ description: service-geokoder HTTP API reference
 ---
 
 <script setup>
-import spec from '../../public/service-geokoder-openapi.json'
+import spec from '../../../packages/service-geokoder/openapi.json'
 </script>
 
 
