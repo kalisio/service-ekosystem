@@ -109,7 +109,12 @@ function getOutputQuery (dataset, output) {
 
   sql.push('SELECT')
   sql.push(`  ST_AsGeoJSON(output.${dataset.geometry}) AS geom`)
-  if (output.project) { output.project.forEach((prop) => { sql.push(`, ${prop}`) }) } else { dataset.properties.forEach((prop) => { sql.push(`, ${prop}`) }) }
+  if (output.project) {
+    const project = Array.isArray(output.project) ? output.project : [output.project]
+    project.forEach((prop) => { sql.push(`, ${prop}`) })
+  } else {
+    dataset.properties.forEach((prop) => { sql.push(`, ${prop}`) })
+  }
   sql.push(`FROM ${getDatasetRelation(dataset)} AS output`)
 
   return { sql, params }

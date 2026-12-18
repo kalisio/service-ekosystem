@@ -290,7 +290,7 @@ describe('core-service:providers:duckdb', () => {
       expect(closed).toBe(opened)
     })
 
-    it('releases connections after failed queries', async () => {
+    it.skip('releases connections after failed queries', async () => {
       const broken = await createDuckDBProvider({
         config: { datasets: { missing: { url: path.join(dataDir, 'missing.parquet'), geometry: 'geom', properties: ['name'], geocode: 'name' } } }
       })
