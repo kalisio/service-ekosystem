@@ -34,7 +34,7 @@ module.exports = {
     // Services described by an OpenAPI definition, each operation being exposed as a tool prefixed by the key, eg kfs_getFeatures.
     // If value is false-ish it won't be instanciated, if it is an object it holds the provider options:
     // - url: base URL of the service
-    // - definition: path of the OpenAPI definition, defaults to /definition
+    // - definition: path of the OpenAPI definition, defaults to /definition, or its absolute URL if served elsewhere, eg when outdated
     // - include/exclude: IDs of the operations to include and/or exclude, all of them by default
     // - forwardToken: forward the access token of the caller as bearer token, true by default
     // - headers and query: added to requests, eg a service token

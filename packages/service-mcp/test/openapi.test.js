@@ -242,4 +242,37 @@ describe('openapi', () => {
     await client.close()
     await serviceTokenHub.teardown()
   })
+
+  it('loads definitions from another URL than the service one', async () => {
+    const stubPort = stub.server.address().port
+    const definitionHub = await createServer({
+      port: 0,
+      distribution: null,
+      providers: {
+        OpenApi: {
+          // Served elsewhere, 127.0.0.1 being another origin than localhost
+          external: { url: `${stubUrl}/api`, definition: `http://127.0.0.1:${stubPort}/kfs/definition`, include: ['getLandingPage'], forwardToken: false, query: { jwt: 'service-token' } },
+          // Served by the service on another path
+          internal: { url: `${stubUrl}/api`, definition: `${stubUrl}/kfs/definition`, include: ['getLandingPage'], forwardToken: false, query: { jwt: 'service-token' } }
+        }
+      }
+    }, { listen: false, logger: silentLogger })
+    const definitionHubServer = await definitionHub.listen(0)
+    const client = new Client({ name: 'test', version: '1.0.0' })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`http://localhost:${definitionHubServer.address().port}/mcp`)))
+    expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(['external_getLandingPage', 'internal_getLandingPage'])
+    const definitionRequests = _.filter(stub.requests, request => request.url.pathname === '/kfs/definition')
+    expect(definitionRequests).toHaveLength(2)
+    // Credentials of the provider are only sent to the service itself
+    const externalRequest = _.find(definitionRequests, request => request.headers.host === `127.0.0.1:${stubPort}`)
+    expect(externalRequest.url.searchParams.get('jwt')).toBeNull()
+    const internalRequest = _.find(definitionRequests, request => request.headers.host === `localhost:${stubPort}`)
+    expect(internalRequest.url.searchParams.get('jwt')).toBe('service-token')
+    // Operations target the service
+    await client.callTool({ name: 'external_getLandingPage', arguments: {} })
+    expect(_.last(stub.requests).url.pathname).toBe('/api/')
+    expect(_.last(stub.requests).url.searchParams.get('jwt')).toBe('service-token')
+    await client.close()
+    await definitionHub.teardown()
+  })
 })

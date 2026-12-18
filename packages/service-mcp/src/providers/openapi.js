@@ -15,6 +15,16 @@ function isUnreachableError (error) {
   return _.includes(UNREACHABLE_ERROR_CODES, _.get(error, 'cause.code')) || (_.get(error, 'name') === 'Timeout')
 }
 
+// Request of the OpenAPI definition: a path relative to the service URL, eg /definition, or an absolute URL, eg when the definition
+// published by the service is outdated. Credentials of the provider, ie the caller token, query and headers, are only sent to the service itself,
+// not to a definition served elsewhere.
+function getDefinitionRequest (proxy) {
+  if (!/^https?:\/\//i.test(proxy.definition)) return { options: proxy, path: proxy.definition }
+  const definitionUrl = new URL(proxy.definition)
+  if (definitionUrl.origin === new URL(proxy.url).origin) return { options: _.assign({}, proxy, { url: proxy.definition }), path: '' }
+  return { options: { url: proxy.definition, forwardToken: false, timeout: proxy.timeout }, path: '' }
+}
+
 // Provider of a service described by an OpenAPI definition, its commands service being created on first use
 // as the definition might require the access token of a caller or the service might not be available on startup.
 // The definition is assumed to be static so that it is not loaded again afterwards.
@@ -32,7 +42,8 @@ function createOpenApiProvider (app, key, proxy, retryDelay) {
   function getService (params) {
     if (!isAvailable()) return Promise.reject(new errors.Unavailable(`Provider ${key} is not available`))
     if (!loading) {
-      loading = sendOpenApiRequest(proxy, { path: proxy.definition }, _.get(params, 'authentication.accessToken'))
+      const definitionRequest = getDefinitionRequest(proxy)
+      loading = sendOpenApiRequest(definitionRequest.options, { path: definitionRequest.path }, _.get(params, 'authentication.accessToken'))
         .then(definition => registerOpenApiCommandsService(app, definition, _.assign({ path }, proxy)))
         .catch(error => {
           // Try again on next use, or after the retry delay if the service cannot be reached

@@ -114,7 +114,8 @@ module.exports = {
       kfs: {
         // Base URL of the service
         url: 'https://api.kalisio.com/kfs',
-        // Path of the OpenAPI definition, defaults to /definition as in Kalisio services
+        // Path of the OpenAPI definition, defaults to /definition as in Kalisio services,
+        // or its absolute URL if served elsewhere, eg 'https://raw.githubusercontent.com/kalisio/kfs/master/config/api-definition.json'
         definition: '/definition',
         // IDs of the operations to include and/or exclude, all of them by default
         include: ['describeCollections', 'getFeatures', 'getApiDefinition'],
@@ -133,6 +134,8 @@ module.exports = {
   }
 }
 ```
+
+The definition can be served elsewhere than by the service, eg when the one it publishes is outdated: the credentials of the provider, ie the token of the caller, `query` and `headers`, are then only sent if the definition URL has the same origin as the service URL, so that service tokens do not leak to another host.
 
 A provider whose service cannot be reached, eg its host cannot be resolved, the connection is refused or its definition is not received within the timeout, is considered as unavailable until the retry delay is elapsed: it provides no tools, its tools return an `Unavailable` error and the healthcheck reports it with `available: false`. Other errors, eg an invalid token, do not make it unavailable.
 
