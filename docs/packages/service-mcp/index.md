@@ -164,8 +164,12 @@ The access token of the caller is forwarded to the service by default, only decl
 | `KFS_TOKEN` | Service token of the `kfs` OpenAPI provider sent as `jwt` query parameter instead of the caller token, if any | - |
 | `KAZARR_URL` | Base URL of [kazarr](https://github.com/kalisio/kazarr), eg `https://api.kalisio.com/kazarr`, declaring the `kazarr` OpenAPI provider when set | - |
 | `KAZARR_TOKEN` | Service token of the `kazarr` OpenAPI provider sent as `jwt` query parameter instead of the caller token, if any | - |
+| `KROSS_URL` | Base URL of [service-kross](../service-kross/), eg `https://api.kalisio.com/kross`, declaring the `kross` OpenAPI provider when set | - |
+| `KROSS_TOKEN` | Service token of the `kross` OpenAPI provider sent as `jwt` query parameter instead of the caller token, if any | - |
+| `GEOKODER_URL` | Base URL of [service-geokoder](../service-geokoder/), eg `https://api.kalisio.com/geocoder`, declaring the `geokoder` OpenAPI provider when set | - |
+| `GEOKODER_TOKEN` | Service token of the `geokoder` OpenAPI provider sent as `jwt` query parameter instead of the caller token, if any | - |
 
 Distribution can also be configured with the usual feathers-distributed environment variables, eg `PUBLICATION_DELAY`.
 
-`GET /healthcheck` lists the providers with their type, `distributed` or `openapi`.
+`GET /healthcheck` lists the providers with their type, `distributed` or `openapi`, OpenAPI providers also telling whether their service is `available`.
 
