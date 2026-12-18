@@ -5,6 +5,8 @@ const debug = makeDebug('core-service:providers:kazarr')
 
 // Output parameters that are handled by the provider itself and not forwarded to Kazarr
 const RESERVED_OUTPUT_KEYS = ['dataset']
+// Properties to keep from FeatureCollection properties returned by kazarr
+const KEEP_GLOBAL_PROPERTIES = ['times', 'time_reduce', 'spatial_reduce', 'variables']
 
 // Collect the polygons of any GeoJSON object (geometry, feature, collections)
 // as an array of polygon coordinates, non polygonal geometries are ignored
@@ -53,6 +55,17 @@ export function toQueryString (params) {
     })
   })
   return query.toString()
+}
+
+// Extract the collection-wide properties to be added to each feature,
+// GRIB specific attributes of the variables (eg GRIB_paramId) are removed as they are only noise for clients
+export function extractCollectionProperties (collection) {
+  const globalProperties = _.pick(_.get(collection, 'properties'), KEEP_GLOBAL_PROPERTIES)
+  if (_.isPlainObject(globalProperties.variables)) {
+    globalProperties.variables = _.mapValues(globalProperties.variables,
+      (attributes) => _.omitBy(attributes, (value, key) => _.startsWith(key, 'GRIB_')))
+  }
+  return globalProperties
 }
 
 export async function createKazarrProvider ({ config, app = {} }) {
@@ -180,7 +193,12 @@ export async function createKazarrProvider ({ config, app = {} }) {
         body: { polygon }
       })
       const features = _.get(collection, 'features', [])
-      return _.take(features, limit || features.length).map(feature => ({ source: dataset, feature }))
+      const globalProperties = extractCollectionProperties(collection)
+      return _.take(features, limit || features.length).map(feature => {
+        // Values of the feature (eg the extracted variable) take precedence over global properties
+        feature.properties = { ...globalProperties, ...feature.properties }
+        return { source: dataset, feature }
+      })
     },
 
     async close () {

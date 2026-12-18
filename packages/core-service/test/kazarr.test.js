@@ -2,6 +2,7 @@ import http from 'node:http'
 import { describe, it, beforeAll, afterAll, beforeEach, expect } from 'vitest'
 import {
   createKazarrProvider,
+  extractCollectionProperties,
   toKazarrPolygon,
   toQueryString
 } from '../src/providers/kazarr.js'
@@ -26,7 +27,11 @@ function createKazarrMock () {
       } else if (req.method === 'POST' && url.pathname === '/datasets/meteo/arome/extract') {
         res.end(JSON.stringify({
           type: 'FeatureCollection',
-          properties: { variables: { t2m: { units: 'K' } } },
+          properties: {
+            times: ['2026-12-10T12:00:00'],
+            shape: [3],
+            variables: { t2m: { units: 'K', GRIB_paramId: 167, bounds: { min: 280, max: 281 } } }
+          },
           features: [
             { type: 'Feature', geometry: { type: 'Point', coordinates: [0.5, 0.5] }, properties: { id: 0, t2m: 280 } },
             { type: 'Feature', geometry: { type: 'Point', coordinates: [1.5, 0.5] }, properties: { id: 1, t2m: 281 } },
@@ -102,7 +107,16 @@ describe('core-service:providers:kazarr', () => {
     expect(results).toHaveLength(2)
     expect(results[0]).toEqual({
       source: 'meteo/arome',
-      feature: { type: 'Feature', geometry: { type: 'Point', coordinates: [0.5, 0.5] }, properties: { id: 0, t2m: 280 } }
+      feature: {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [0.5, 0.5] },
+        properties: {
+          id: 0,
+          t2m: 280,
+          times: ['2026-12-10T12:00:00'],
+          variables: { t2m: { units: 'K', bounds: { min: 280, max: 281 } } }
+        }
+      }
     })
     const [request] = mock.requests
     expect(request.method).toBe('POST')
@@ -160,6 +174,15 @@ describe('core-service:providers:kazarr', () => {
       type: 'FeatureCollection',
       features: [{ type: 'Feature', geometry: square(0, 0, 1, 1) }, { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] } }]
     })).toEqual(square(0, 0, 1, 1))
+  })
+
+  it('extracts collection properties', () => {
+    expect(extractCollectionProperties(null)).toEqual({})
+    expect(extractCollectionProperties({ properties: { shape: [2], spatial_reduce: { method: 'mean' } } }))
+      .toEqual({ spatial_reduce: { method: 'mean' } })
+    expect(extractCollectionProperties({
+      properties: { variables: { t2m: { units: 'K', GRIB_units: 'K', GRIB_paramId: 167 }, tp: { long_name: 'Total precipitation' } } }
+    })).toEqual({ variables: { t2m: { units: 'K' }, tp: { long_name: 'Total precipitation' } } })
   })
 
   it('builds query strings', () => {
