@@ -27,6 +27,10 @@ init_github_build_docs() {
     install_reqs age sops nvm node24
 }
 
+init_github_run_trivy() {
+    install_reqs age sops trivy
+}
+
 begin_group "Init $CI_ID for $JOB_ID"
 
 init_"${CI_ID}_${JOB_ID}"

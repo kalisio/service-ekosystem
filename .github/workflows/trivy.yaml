@@ -1,0 +1,47 @@
+name: trivy
+on:
+  # Manual run only for now (Actions tab > trivy > Run workflow)
+  workflow_dispatch:
+
+# The job only needs to read the repository
+permissions:
+  contents: read
+
+jobs:
+  run_trivy:
+    name: Trivy scan
+    runs-on: ubuntu-22.04
+    steps:
+      # Actions are pinned by commit SHA (tags can be moved, see CVE-2026-33634)
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Init runner
+        run: bash ./scripts/init_runner.sh ${{ github.job }}
+      - name: Setup workspace
+        env:
+          KALISIO_GITHUB_URL: ${{ secrets.KALISIO_GITHUB_URL }}
+        run: bash ./scripts/setup_workspace.sh -k nokli
+      # No secret is given to the step running trivy
+      - name: Run Trivy
+        id: scan
+        run: bash ./scripts/run_trivy.sh
+      # Keep the reports even when the scan fails because of blocking issues
+      - name: Upload Trivy reports
+        id: upload
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-reports
+          path: ${{ runner.temp }}/trivy
+          if-no-files-found: ignore
+      # Sent after the upload so that the message can link to the reports
+      - name: Report to Slack
+        if: ${{ !cancelled() }}
+        env:
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+          TRIVY_OUTCOME: ${{ steps.scan.outcome }}
+          REPORTS_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: bash ./scripts/report_trivy.sh
