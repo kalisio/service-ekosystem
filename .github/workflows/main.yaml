@@ -158,3 +158,11 @@ jobs:
           INPUT_PACKAGES:      ${{ github.event.inputs.build_package_input }}
         # Always build and publish (-p) the images.
         run: bash ./scripts/build_package.sh -p -r ${{ github.job }}
+      # Trivy reports of the built images, kept even when the build fails
+      - name: Upload Trivy image reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-image-reports
+          path: ${{ runner.temp }}/trivy
+          if-no-files-found: ignore

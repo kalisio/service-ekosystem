@@ -101,6 +101,26 @@ rm -f "$WORKSPACE_DIR/kli.js"
 
 end_group "Building images ..."
 
+## Scan the images that were actually built with Trivy
+## Report only: findings or a trivy failure never fail the build, the reports are uploaded by the workflow
+##
+
+# On Github Actions, TMP_DIR is the runner temp folder, where the workflow picks the reports up
+TRIVY_REPORT_DIR="$TMP_DIR/trivy"
+mkdir -p "$TRIVY_REPORT_DIR"
+for D in "$ROOT_DIR"/packages/"$PACKAGE_PREFIX"*/; do
+    PKG=$(basename "$D")
+    IMAGE="$KALISIO_DOCKERHUB_URL/$DOCKER_NAMESPACE/${PKG#"$PACKAGE_PREFIX"}:$IMAGE_TAG"
+    # Same rule as publish_images: only the images this run built
+    docker image inspect "$IMAGE" > /dev/null 2>&1 || continue
+
+    begin_group "Scanning $IMAGE with Trivy ..."
+    REPORT="$TRIVY_REPORT_DIR/trivy-$PKG"
+    { trivy_scan_image "$IMAGE" "$REPORT.json" && trivy_report "$REPORT.json" "$REPORT.html" ""; } \
+        || echo "-> Trivy could not scan $IMAGE (see above), the build goes on"
+    end_group "Scanning $IMAGE with Trivy ..."
+done
+
 ## Publish the images that were actually built
 ##
 
