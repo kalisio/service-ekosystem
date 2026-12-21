@@ -41,6 +41,14 @@ module.exports = {
     // - timeout: delay in milliseconds to wait for the responses of the service, 30s by default
     // - retryDelay: delay in milliseconds before requesting again a service which cannot be reached, eg not deployed or not responding, 60s by default
     OpenApi: {
+      knowledge: process.env.KNOWLEDGE_URL && {
+        url: process.env.KNOWLEDGE_URL,
+        // Served by FastAPI
+        definition: '/openapi.json',
+        // Use the service token if any, otherwise the token of the caller
+        forwardToken: !process.env.KNOWLEDGE_TOKEN,
+        query: process.env.KNOWLEDGE_TOKEN ? { jwt: process.env.KNOWLEDGE_TOKEN } : {}
+      },
       kfs: process.env.KFS_URL && {
         url: process.env.KFS_URL,
         // Use the service token if any, otherwise the token of the caller
