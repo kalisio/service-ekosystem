@@ -25,7 +25,7 @@ export default withMermaid(
     ],
     themeConfig: {
       logo: 'https://kalisio.github.io/kalisioscope/kalisio/kalisio-icon-light-light.svg',
-      socialLinks: [{ icon: 'github', link: 'https://github.com/kalisio/services-ekosystem' }],
+      socialLinks: [{ icon: 'github', link: 'https://github.com/kalisio/service-ekosystem' }],
       nav: [
         { text: 'Overview', link: '/overview/about' },
         {

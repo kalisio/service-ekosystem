@@ -15,8 +15,8 @@ outline: [2, 3]
 
 ```bash
 # Clone the repository
-git clone https://github.com/kalisio/services-ekosystem.git
-cd services-ekosystem
+git clone https://github.com/kalisio/service-ekosystem.git
+cd service-ekosystem
 
 # Install dependencies
 pnpm install
@@ -33,7 +33,7 @@ pnpm lint:<package>
 ```
 
 > [!NOTE]
-> **services-ekosystem** follows the [standardJS](https://standardjs.com/) style guide for linting and code consistency.
+> **service-ekosystem** follows the [standardJS](https://standardjs.com/) style guide for linting and code consistency.
 > By default, **standard** is called with the `--fix` option to automatically fix style issues before committing.
 
 ### Auditing
@@ -50,7 +50,7 @@ pnpm inspect
 pnpm audit
 ```
 
-`audit` checks for known vulnerabilities in the dependency tree. See the [command reference](https://pnpm.io/fr/cli/audit) for more details.
+`audit` checks for known vulnerabilities in the dependency tree. See the [command reference](https://pnpm.io/cli/audit) for more details.
 
 ### Testing
 
@@ -81,7 +81,7 @@ pnpm build:<package>
 
 ### Committing
 
-**services-ekosystem** follows the [Conventional commits specifications](https://www.conventionalcommits.org/en/v1.0.0-beta.3/)
+**service-ekosystem** follows the [Conventional commits specifications](https://www.conventionalcommits.org/en/v1.0.0-beta.3/)
 which provides a set of rules to make commit messages more readable when looking through the project history.
 
 The commit message should be structured as follows:
@@ -106,106 +106,52 @@ Where `type` must be one of the following:
 
 ### Versioning
 
-services-ekosystem follows [Semantic Versioning](https://semver.org/) specification. Given a version number
+**service-ekosystem** follows the [Semantic Versioning](https://semver.org/) specification. Given a version number
 `MAJOR.MINOR.PATCH`, increment the:
 * `MAJOR` version when you make incompatible API changes
 * `MINOR` version when you add functionality in a backward compatible manner
 * `PATCH` version when you make backward compatible bug fixes
 
-To help enforce these rules consistently, we use [Changesets](https://github.com/changesets/changesets) to record
-changes during development and automatically determine the next package versions.
+Each package has its own version and is released on its own. Versions and changelogs are managed with
+[Changesets](https://github.com/changesets/changesets).
 
-The process is illustrated in the diagram below:
+### Releasing
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'lineColor': '#333333'}}}%%
-flowchart TD
-    subgraph Development phase
-        A[Code change]:::developer
-        B[pnpm changeset]:::developer
-        A --> B
+![Release flow](./assets/ci-release.png)
 
-        subgraph changesets-dev[changesets]
-            C[Create changeset file]
-        end
-
-        B --> C
-    end
-
-    subgraph Release phase
-        D[pnpm changeset:version]:::developer
-        D --> E
-
-        subgraph changesets-release[changesets]
-            E[Compute next version using Semantic Versioning]
-            F[Update package.json]
-            G[Update CHANGELOG.md]
-            E --> F --> G
-        end
-
-        H[Commit release]:::developer
-        G --> H
-    end
-
-    C --> D
-
-    %% Styling
-    classDef developer fill:#bbd5ee,stroke:#3399ff,stroke-width:1px,color:#003366;
-    style changesets-dev fill:#d1e8d2,stroke:#28a745,stroke-width:1px,color:#155724;
-    style changesets-release fill:#d1e8d2,stroke:#28a745,stroke-width:1px,color:#155724;
-```
-
-#### Development phase
-
-During development, any change that should appear in a release must be recorded by creating a **changeset**:
+**1. Bump the version**
 
 ```bash
-pnpm changeset
+pnpm bump
 ```
 
-This command will guide you through a short interactive process where you:
-- Select the package(s) affected by the change
-- Specify the type of version bump (major, minor, or patch) according to **Semantic Versioning**
-- Write a short description of the change
+`bump` chains two [Changesets](https://github.com/changesets/changesets) commands:
+- `changeset` (`prebump`): select the package(s) to release, the type of bump (`patch`, `minor` or `major`) and write the summary of the release
+- `changeset version` (`bump`): update the `version` of the `package.json` and the `CHANGELOG.md` of the package, then remove the processed changeset files
 
-A markdown file describing the change is then created in the `.changeset/` directory.
+> [!IMPORTANT]
+> By convention, the summary of the changeset is the **link to the GitHub milestone** of the release, eg.
+> `https://github.com/kalisio/service-ekosystem/milestone/<number>`. The milestone lists the issues and pull requests
+> it contains, so the `CHANGELOG.md` points to the full content of each release.
 
-Each **changeset** represents one contribution to the next release. Multiple changesets can accumulate during development.
-
-> [!NOTE]
-> It is recommended to create a **changeset** for each significant commit, e.g., a `fix` or `feat`.
-
-#### Release phase
-
-When preparing a release, run:
+**2. Commit the release**
 
 ```bash
-pnpm changeset:version
-```
-
-**Changesets** then automatically:
-- updates the `package.json` versions by collecting all pending changesets and applying **Semantic Versioning** rules
-- generates or updates the `CHANGELOG.md`
-- removes the processed changeset files
-
-Finally, commit the updated versions and changelogs:
-
-```bash
-git add . && git commit -m "chore: bump <new version>"
+git add . && git commit -m "chore: bump Kapture service to v1.6.1"
 git push
 ```
 
-### Publishing
-
-To publish the packages to [NPM](https://www.npmjs.com/), use:
+**3. Tag the release**
 
 ```bash
-pnpm changeset:publish
-git push --follow-tags
+pnpm release:<package>
 ```
 
-> [!NOTE]
-> When publishing a tag will be created corresponding to the **version** defined in the `package.json`
+`release:<package>` creates the git tag `@kalisio/<package>@<version>`, matching the `version` of its `package.json`, then pushes it.
+
+**4. Publication by the CI**
+
+The tag triggers the CI, which builds the image of the package and publishes it with the version as tag (eg. `kalisio/kapture:1.6.1`), and as `latest` if it is the highest stable version of the package. See the [CI](./ci) page for more details.
 
 ### Extending
 
@@ -221,7 +167,7 @@ scaffold your project.
 Before creating an issue please make sure you have checked out the docs, you might want to also try searching Github.
 It's pretty likely someone has already asked a similar question.
 
-Issues can be reported in the [issue tracker](https://github.com/kalisio/services-ekosystem/issues).
+Issues can be reported in the [issue tracker](https://github.com/kalisio/service-ekosystem/issues).
 
 ### Pull Requests
 

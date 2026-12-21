@@ -198,7 +198,7 @@ name, whereas categories and sublegends are served from memory.
 - [pnpm](https://pnpm.io/) `10.x`
 - A running [MongoDB](https://www.mongodb.com/) instance
 
-This package is part of the `services-ekosystem` pnpm workspace and depends on the
+This package is part of the `service-ekosystem` pnpm workspace and depends on the
 `kdk-ekosystem` packages (`@kalisio/kdk-core-api`, `@kalisio/kdk-map-api`) which are
 referenced as local links.
 

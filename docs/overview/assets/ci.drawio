@@ -418,56 +418,6 @@
         <mxCell id="Cfgl6mIUC1fIZeQ8I2lb-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;manual commit&lt;/font&gt;&lt;div&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;&lt;i style=&quot;font-weight: normal;&quot;&gt;chore: bump Kapture service to v1.6.1&lt;/i&gt;&lt;/font&gt;&amp;nbsp;&amp;nbsp;&lt;/div&gt;" vertex="1">
           <mxGeometry height="40" width="410" x="245" y="320" as="geometry" />
         </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;pnpm bump&lt;/font&gt;" vertex="1">
-          <mxGeometry height="40" width="240" x="950" y="70" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;b&gt;&lt;font style=&quot;font-size: 14px;&quot;&gt;prebump : changeset&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;&lt;i&gt;(package, patch/minor/major, summary: add link to the GitHub milestone)&lt;/i&gt;&lt;/font&gt;" vertex="1">
-          <mxGeometry height="50" width="420" x="860" y="130" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;&lt;b style=&quot;&quot;&gt;bump : changeset version&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;&lt;i&gt;(bump package.json + CHANGELOG)&lt;/i&gt;&lt;/font&gt;" vertex="1">
-          <mxGeometry height="50" width="420" x="860" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;pnpm release&lt;/font&gt;" vertex="1">
-          <mxGeometry height="40" width="240" x="950" y="310" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-15" edge="1" parent="1" source="3Y45HMe1LClmilkez88Q-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="3Y45HMe1LClmilkez88Q-14">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;prerelease : c&lt;/font&gt;&lt;span style=&quot;font-size: 14px;&quot;&gt;hangeset publish&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size: 10px; font-weight: 400;&quot;&gt;&lt;i&gt;commit + push npm&lt;/i&gt;&lt;/span&gt;" vertex="1">
-          <mxGeometry height="60" width="420" x="860" y="370" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;postrelease : push&lt;/font&gt;&lt;br&gt;&lt;i style=&quot;font-weight: normal;&quot;&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;git push origin @kalisio/service-kapture@1.6.1&lt;/font&gt;&lt;/i&gt;" vertex="1">
-          <mxGeometry height="50" width="420" x="860" y="540" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-8" edge="1" parent="1" source="3Y45HMe1LClmilkez88Q-1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;" target="3Y45HMe1LClmilkez88Q-2">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-9" edge="1" parent="1" source="3Y45HMe1LClmilkez88Q-2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;" target="3Y45HMe1LClmilkez88Q-4">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-10" edge="1" parent="1" source="3Y45HMe1LClmilkez88Q-5" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;" target="3Y45HMe1LClmilkez88Q-6">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-12" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="3Y45HMe1LClmilkez88Q-5">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1070" y="250" as="sourcePoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="LdjVSFhxHZYoZ82pXJEt-2" edge="1" parent="1" source="3Y45HMe1LClmilkez88Q-14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="3Y45HMe1LClmilkez88Q-7">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;release : tag&lt;/font&gt;&lt;br&gt;&lt;i style=&quot;font-size: 10px; font-weight: normal;&quot;&gt;git tag @kalisio/service-package@1.6.1&lt;/i&gt;" vertex="1">
-          <mxGeometry height="60" width="420" x="865" y="450" as="geometry" />
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-17" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;rounded=0;" value="">
-          <mxGeometry height="50" relative="1" width="50" as="geometry">
-            <mxPoint x="760" y="-60" as="sourcePoint" />
-            <mxPoint x="760" y="640" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="3Y45HMe1LClmilkez88Q-18" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="&lt;font style=&quot;font-size: 20px;&quot;&gt;&lt;b&gt;LIBS&lt;/b&gt;&lt;/font&gt;" vertex="1">
-          <mxGeometry height="30" width="60" x="1030" y="-40" as="geometry" />
-        </mxCell>
         <mxCell id="3Y45HMe1LClmilkez88Q-19" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="&lt;font style=&quot;font-size: 20px;&quot;&gt;&lt;b&gt;SERVICE + KRAWLER + JOBS&lt;/b&gt;&lt;/font&gt;" vertex="1">
           <mxGeometry height="30" width="320" x="290" y="-40" as="geometry" />
         </mxCell>
