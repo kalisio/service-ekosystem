@@ -32,4 +32,6 @@ end_group "Scanning repository with Trivy ..."
 
 echo "-> Reports written in $REPORT_DIR"
 echo "-> Summary: $(trivy_summary "$REPORT_DIR/trivy-fs.json")"
+# Before the blocking check below, which stops the script: uploaded to the Github Security tab by the workflow
+trivy_sarif_report "$REPORT_DIR/trivy-fs.json" "$REPORT_DIR/trivy-fs.sarif" trivy-fs
 trivy_report "$REPORT_DIR/trivy-fs.json" "$REPORT_DIR/trivy-fs.html" "$FAIL_SEVERITIES"

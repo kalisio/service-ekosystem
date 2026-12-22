@@ -3,9 +3,10 @@ on:
   # Manual run only for now (Actions tab > trivy > Run workflow)
   workflow_dispatch:
 
-# The job only needs to read the repository
+# The job reads the repository and uploads its results to the Security tab
 permissions:
   contents: read
+  security-events: write
 
 jobs:
   run_trivy:
@@ -37,6 +38,12 @@ jobs:
           name: trivy-reports
           path: ${{ runner.temp }}/trivy
           if-no-files-found: ignore
+      # CRITICAL and HIGH issues as code scanning alerts (Security tab), skipped if the scan produced no report
+      - name: Upload Trivy results to the Security tab
+        if: ${{ !cancelled() && steps.upload.outputs.artifact-id != '' }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/trivy/trivy-fs.sarif
       # Sent after the upload so that the message can link to the reports
       - name: Report to Slack
         if: ${{ !cancelled() }}

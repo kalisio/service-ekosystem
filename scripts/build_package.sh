@@ -116,7 +116,10 @@ for D in "$ROOT_DIR"/packages/"$PACKAGE_PREFIX"*/; do
 
     begin_group "Scanning $IMAGE with Trivy ..."
     REPORT="$TRIVY_REPORT_DIR/trivy-$PKG"
-    { trivy_scan_image "$IMAGE" "$REPORT.json" && trivy_report "$REPORT.json" "$REPORT.html" ""; } \
+    # The sarif report is uploaded to the Github Security tab by the workflow, one category per image
+    { trivy_scan_image "$IMAGE" "$REPORT.json" \
+        && trivy_report "$REPORT.json" "$REPORT.html" "" \
+        && trivy_sarif_report "$REPORT.json" "$REPORT.sarif" "trivy-image-${PKG#"$PACKAGE_PREFIX"}"; } \
         || echo "-> Trivy could not scan $IMAGE (see above), the build goes on"
     end_group "Scanning $IMAGE with Trivy ..."
 done
