@@ -33,7 +33,7 @@ On a branch push, the commit message can switch jobs on or off:
 | **run_tests** | `run_tests.sh` | Tests of the impacted packages + Sonar coverage |
 | **additional_tests** | `run_tests.sh` | Tests on a node (24, 26) × mongo (7, 8) matrix |
 | **build_docs** | `build_docs.sh` | Documentation |
-| **build_package** | `build_package.sh` | Docker images of the impacted services |
+| **build_package** | `build_package.sh` | Docker images of the impacted services, scanned with Trivy (see [Security scan](#security-scan)) |
 
 ## Image tags
 
@@ -49,6 +49,29 @@ On a branch push, the commit message can switch jobs on or off:
 ## Release
 
 A release is triggered by pushing the release tag of a package, see the [release process](./contributing#releasing).
+
+## Security scan
+
+[Trivy](https://trivy.dev) looks for known vulnerabilities (CVE), secrets and misconfigurations (eg. in the Dockerfiles).
+
+| Scan | When | Result |
+|------|------|--------|
+| **Repository**: `trivy` workflow, `run_trivy.sh` | manual only: *Actions* › *trivy* › *Run workflow* | **fails** if a CRITICAL or HIGH issue is found |
+| **Images**: `build_package` job | every image built by the run, before it is published | report only, never fails the build |
+
+The repository scan reads the dependencies from `pnpm-lock.yaml` (dev dependencies excluded), the image scan also covers the Debian packages of the base image.
+
+| Where | What |
+|-------|------|
+| artifacts of the run: `trivy-reports`, `trivy-image-reports` | full reports, JSON and HTML (sorted by severity, CRITICAL first) |
+| *Security* › *Code scanning*, tool **Trivy** | CRITICAL and HIGH issues as alerts, one category per scan: `trivy-fs`, `trivy-image-<service>` |
+| Slack, services channel | result of the repository scan, with links to the run and to the reports |
+
+::: warning Red is expected
+As long as CRITICAL or HIGH issues remain, the `trivy` workflow fails, and the *Security* tab shows *Code scanning configuration error: Trivy is reporting errors*. It is not a configuration problem: the results were uploaded, the run fails on purpose.
+:::
+
+The *Security* tab ranks alerts by CVSS score, Trivy by the severity of its vulnerability database: an issue HIGH for Trivy can show up as *medium* there.
 
 ## Details
 
@@ -108,4 +131,26 @@ Phase **1** is the core idea of the CI: **`pnpm --filter` picks only the impacte
 2. **Run their tests**, then send the coverage to Sonar.
 
 ![CI run-tests](./assets/ci-run-tests.png)
+:::
+
+::: details Trivy and pinned versions
+Trivy releases were compromised in March 2026 ([CVE-2026-33634](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23)): a malicious binary and malicious GitHub Actions tags stole the secrets of the pipelines that ran them. Hence:
+
+- Trivy is installed by kash (`install_trivy`), never as `latest`: the version (`TRIVY_VERSION`) **and the checksum of the archive** (`TRIVY_SHA256`) are pinned in `kash.sh`. kash refuses to run another Trivy version found in the `PATH`.
+- No Trivy GitHub Action is used. The other actions (`checkout`, `upload-artifact`, `upload-sarif`) are pinned by **commit SHA**, with the version as a comment: a tag can be moved, a SHA cannot.
+- The step running Trivy gets no secret: Slack is notified by a separate step (`report_trivy.sh`).
+
+To upgrade Trivy:
+
+1. Pick a release on [GitHub](https://github.com/aquasecurity/trivy/releases), check its release notes and the [security advisories](https://github.com/aquasecurity/trivy/security/advisories).
+2. Download `trivy_<version>_Linux-64bit.tar.gz` and check that it was built by the Trivy release workflow:
+   ```bash
+   gh attestation verify trivy_<version>_Linux-64bit.tar.gz --repo aquasecurity/trivy
+   sha256sum trivy_<version>_Linux-64bit.tar.gz
+   ```
+3. In kash, update `TRIVY_VERSION` and `TRIVY_SHA256` **together**, then update the `scripts/kash` submodule.
+
+To upgrade a pinned action, replace the SHA with the commit of the new release (eg. `gh api repos/actions/checkout/commits/<tag> -q .sha`) and update the version comment.
+
+The kash Trivy helpers (`trivy_scan_fs`, `trivy_scan_image`, `trivy_report`, `trivy_sarif_report`, `slack_trivy_report`) work on GitHub and GitLab, and the HTML template is `templates/trivy-html.tpl` in kash.
 :::
