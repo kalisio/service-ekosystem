@@ -9,6 +9,14 @@ const { BadRequest } = errors
 // Reserved properties at root level ?
 const ReservedProperties = ['time', 'geometry']
 
+// Feature properties are stored in a nested properties object by features services,
+// while other services might store it at root level (see options.properties)
+function getPropertyPath (expression, options = { properties: true }) {
+  const property = _.get(expression, 'args[0].property')
+  if (!property || !options.properties || ReservedProperties.includes(property)) return property
+  return `properties.${property}`
+}
+
 // ==================== CQL text → CQL JSON (op/args format) ====================
 
 export function convertSpatialTextCqlExpression (expression, operator) {
@@ -98,11 +106,10 @@ function likeToRegex (pattern, options = {}) {
   return nocase ? `(?i)^${result}$` : `^${result}$`
 }
 
-export function convertLikeCqlExpression (expression) {
+export function convertLikeCqlExpression (expression, options) {
   const query = {}
   if (expression.op !== 'like') return query
-  let property = _.get(expression, 'args[0].property')
-  if (!ReservedProperties.includes(property)) property = `properties.${property}`
+  const property = getPropertyPath(expression, options)
   const pattern = _.get(expression, 'args[1]')
   if (!property || pattern === undefined) throw new BadRequest('Invalid like operator specification')
   query[property] = {
@@ -116,34 +123,31 @@ export function convertLikeCqlExpression (expression) {
   return query
 }
 
-export function convertComparisonCqlOperator (expression, operator) {
+export function convertComparisonCqlOperator (expression, operator, options) {
   const query = {}
   if (expression.op !== operator) return query
-  let property = _.get(expression, 'args[0].property')
-  if (!ReservedProperties.includes(property)) property = `properties.${property}`
+  const property = getPropertyPath(expression, options)
   const value = _.get(expression, 'args[1]')
   if (!property) throw new BadRequest('Invalid comparison operator specification')
   query[property] = { [`$${operator}`]: convertValue(value) }
   return query
 }
 
-export function convertComparisonCqlExpression (expression) {
+export function convertComparisonCqlExpression (expression, options) {
   const query = {}
   const operators = ['eq', 'lt', 'gt', 'lte', 'gte']
   operators.forEach(operator => {
-    Object.assign(query, convertComparisonCqlOperator(expression, operator))
+    Object.assign(query, convertComparisonCqlOperator(expression, operator, options))
   })
   if (expression.op === 'between') {
-    let property = _.get(expression, 'args[0].property')
-    if (!ReservedProperties.includes(property)) property = `properties.${property}`
+    const property = getPropertyPath(expression, options)
     if (!property) throw new BadRequest('Invalid between operator specification')
     const lower = _.get(expression, 'args[1]')
     const upper = _.get(expression, 'args[2]')
     query[property] = { $gte: convertValue(lower), $lte: convertValue(upper) }
   }
   if (expression.op === 'in') {
-    let property = _.get(expression, 'args[0].property')
-    if (!ReservedProperties.includes(property)) property = `properties.${property}`
+    const property = getPropertyPath(expression, options)
     if (!property) throw new BadRequest('Invalid in operator specification')
     const list = _.get(expression, 'args[1]')
     query[property] = { $in: convertValue(list) }
@@ -151,23 +155,20 @@ export function convertComparisonCqlExpression (expression) {
   return query
 }
 
-export function convertTemporalCqlExpression (expression) {
+export function convertTemporalCqlExpression (expression, options) {
   const query = {}
   if (expression.op === 't_before') {
-    let property = _.get(expression, 'args[0].property')
-    if (!ReservedProperties.includes(property)) property = `properties.${property}`
+    const property = getPropertyPath(expression, options)
     const upper = _.get(expression, 'args[1]')
     if (!property || !upper) throw new BadRequest('Invalid before operator specification')
     query[property] = { $lt: convertDateTime(upper) }
   } else if (expression.op === 't_after') {
-    let property = _.get(expression, 'args[0].property')
-    if (!ReservedProperties.includes(property)) property = `properties.${property}`
+    const property = getPropertyPath(expression, options)
     const lower = _.get(expression, 'args[1]')
     if (!property || !lower) throw new BadRequest('Invalid after operator specification')
     query[property] = { $gt: convertDateTime(lower) }
   } else if (expression.op === 't_during') {
-    let property = _.get(expression, 'args[0].property')
-    if (!ReservedProperties.includes(property)) property = `properties.${property}`
+    const property = getPropertyPath(expression, options)
     const lower = _.get(expression, 'args[1][0]')
     const upper = _.get(expression, 'args[1][1]')
     if (!property || !lower || !upper) throw new BadRequest('Invalid during operator specification')
@@ -194,13 +195,13 @@ export function convertSpatialCqlExpression (expression) {
   return query
 }
 
-export function convertLogicalCqlOperator (expression, operator) {
+export function convertLogicalCqlOperator (expression, operator, options) {
   const query = {}
   if (expression.op !== operator) return query
   if (operator !== 'not') query[`$${operator}`] = []
   const args = _.get(expression, 'args', [])
   args.forEach(subexpression => {
-    const subquery = convertCqlExpression(subexpression)
+    const subquery = convertCqlExpression(subexpression, options)
     if (operator === 'not') {
       // { op: 'not', args: [subexpr] } → { property: { $not: { ... } } }
       const keys = Object.keys(subquery)
@@ -213,40 +214,37 @@ export function convertLogicalCqlOperator (expression, operator) {
   return query
 }
 
-export function convertLogicalCqlExpression (expression) {
+export function convertLogicalCqlExpression (expression, options) {
   const query = {}
   const operators = ['and', 'or', 'not']
   operators.forEach(operator => {
-    Object.assign(query, convertLogicalCqlOperator(expression, operator))
+    Object.assign(query, convertLogicalCqlOperator(expression, operator, options))
   })
   return query
 }
 
-export function convertIsNullCqlExpression (expression) {
+export function convertIsNullCqlExpression (expression, options) {
   const query = {}
   if (expression.op !== 'isNull') return query
-  let property = _.get(expression, 'args[0].property')
-  if (property) {
-    if (!ReservedProperties.includes(property)) property = `properties.${property}`
-    query[property] = { $eq: null }
-  }
+  const property = getPropertyPath(expression, options)
+  if (property) query[property] = { $eq: null }
   return query
 }
 
-export function convertCqlExpression (expression) {
+export function convertCqlExpression (expression, options) {
   if (!expression?.op) return {}
   const { op } = expression
   // Dispatch to the appropriate converter based on op
-  if (op === 'isNull') return convertIsNullCqlExpression(expression)
-  if (['and', 'or', 'not'].includes(op)) return convertLogicalCqlExpression(expression)
-  if (['eq', 'lt', 'gt', 'lte', 'gte', 'between', 'in'].includes(op)) return convertComparisonCqlExpression(expression)
-  if (op === 'like') return convertLikeCqlExpression(expression)
-  if (['t_before', 't_after', 't_during'].includes(op)) return convertTemporalCqlExpression(expression)
+  if (op === 'isNull') return convertIsNullCqlExpression(expression, options)
+  if (['and', 'or', 'not'].includes(op)) return convertLogicalCqlExpression(expression, options)
+  if (['eq', 'lt', 'gt', 'lte', 'gte', 'between', 'in'].includes(op)) return convertComparisonCqlExpression(expression, options)
+  if (op === 'like') return convertLikeCqlExpression(expression, options)
+  if (['t_before', 't_after', 't_during'].includes(op)) return convertTemporalCqlExpression(expression, options)
   if (['s_intersects', 's_within'].includes(op)) return convertSpatialCqlExpression(expression)
   return {}
 }
 
-export function convertCqlQuery (query) {
+export function convertCqlQuery (query, options) {
   let filter = _.get(query, 'filter')
   // A filter given as query parameter is a string, ie text encoding, while one given as body (POST) is an object
   const encoding = _.get(query, 'filter-lang', _.isString(filter) ? 'cql-text' : 'cql-json')
@@ -261,5 +259,5 @@ export function convertCqlQuery (query) {
     filter = convertTextToJsonCql(filter)
     debug('Converted CQL expression from text', textFilter, filter)
   }
-  return convertCqlExpression(filter)
+  return convertCqlExpression(filter, options)
 }

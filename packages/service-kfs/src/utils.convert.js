@@ -123,7 +123,7 @@ export function convertQuery (query, options = { properties: true }) {
     delete query.datetime
   }
   if (query.filter) {
-    const cqlQuery = convertCqlQuery(query)
+    const cqlQuery = convertCqlQuery(query, options)
     debug('Processed CQL query:', cqlQuery)
     Object.assign(convertedQuery, cqlQuery)
     delete query.filter
