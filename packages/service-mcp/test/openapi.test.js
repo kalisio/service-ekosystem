@@ -9,6 +9,22 @@ import { createOpenApiCommands } from '@kalisio/feathers-commands/server'
 
 // Definition of the KFS service
 const kfsDefinition = fs.readFileSync(new URL('./fixtures/kfs-definition.json', import.meta.url), 'utf8')
+// Definition of a Feathers service, whose query operators are not valid names of tool parameters
+const feathersDefinition = {
+  paths: {
+    '/': {
+      get: {
+        operationId: 'query',
+        summary: 'Query the service',
+        parameters: [
+          { name: 'type', in: 'query', required: true, schema: { type: 'string' } },
+          { name: '$limit', in: 'query', required: true, schema: { type: 'integer', minimum: 1 } },
+          { name: '$sort', in: 'query', style: 'deepObject', explode: true, schema: { type: 'object', additionalProperties: { type: 'integer', enum: [-1, 1] } } }
+        ]
+      }
+    }
+  }
+}
 const silentLogger = { info () {}, warn () {}, error () {}, verbose () {} }
 
 // Stub of the KFS service recording the requests it receives
@@ -27,6 +43,7 @@ function createKfsStub () {
       if (url.pathname === '/kfs/definition') {
         return (stub.definitionStatus === 200 ? send(200, kfsDefinition) : send(stub.definitionStatus, { name: 'NotAuthenticated', message: 'Not authenticated' }))
       }
+      if (url.pathname === '/service/definition') return send(200, feathersDefinition)
       // Never responds, as a service which hangs
       if (url.pathname === '/slow/definition') return
       if (url.pathname === '/kfs/collections/missing') return send(404, { name: 'NotFound', message: 'Cannot find layer for collection missing' })
@@ -172,6 +189,33 @@ describe('openapi', () => {
     const unavailable = await client.callTool({ name: 'kfs_getHealthcheck', arguments: {} })
     expect(unavailable.content[0].text).toBe('Unavailable: Unavailable')
     await client.close()
+  })
+
+  it('exposes parameters with names supported by MCP clients', async () => {
+    const serviceHub = await createServer({
+      port: 0,
+      distribution: null,
+      providers: { OpenApi: { service: { url: `${stubUrl}/service` } } }
+    }, { listen: false, logger: silentLogger })
+    const serviceHubServer = await serviceHub.listen(0)
+    const client = new Client({ name: 'test', version: '1.0.0' })
+    await client.connect(new StreamableHTTPClientTransport(new URL(`http://localhost:${serviceHubServer.address().port}/mcp`), { requestInit: { headers: { authorization: 'Bearer caller-token' } } }))
+    // The hub being stateless a tool can be called without being listed before
+    for (const input of [{ type: 'record', limit: 5, sort: { code: -1 } }, { type: 'record', $limit: 5, $sort: { code: -1 } }]) {
+      const result = await client.callTool({ name: 'service_query', arguments: input })
+      expect(result.isError).toBeFalsy()
+      expect(Object.fromEntries(_.last(stub.requests).url.searchParams)).toEqual({ type: 'record', $limit: '5', '$sort[code]': '-1' })
+    }
+    const { inputSchema } = (await client.listTools()).tools[0]
+    expect(_.keys(inputSchema.properties)).toEqual(['type', 'limit', 'sort'])
+    expect(inputSchema.properties.limit).toMatchObject({ type: 'integer', minimum: 1 })
+    expect(inputSchema.required).toEqual(['type', 'limit'])
+    const invalid = await client.callTool({ name: 'service_query', arguments: { type: 'record', limit: 0 } })
+    expect(invalid.content[0].text).toMatch(/^BadRequest: Invalid input for command query/)
+    const unknown = await client.callTool({ name: 'service_unknown', arguments: {} })
+    expect(unknown.content[0].text).toBe('NotFound: Command unknown does not exist')
+    await client.close()
+    await serviceHub.teardown()
   })
 
   it('uses the service token', async () => {

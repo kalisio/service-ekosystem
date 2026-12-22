@@ -3,6 +3,7 @@ import makeDebug from 'debug'
 import errors from '@feathersjs/errors'
 import { sendOpenApiRequest, registerOpenApiCommandsService } from '@kalisio/feathers-commands/server'
 import { createDistributedProvider } from './distributed.js'
+import { exposeParameters, restoreParameters } from './parameters.js'
 
 const debug = makeDebug('mcp:providers:openapi')
 
@@ -65,9 +66,14 @@ function createOpenApiProvider (app, key, proxy, retryDelay) {
     type: 'openapi',
     // Not forwarded when a service token is used instead
     forwardsCallerToken: proxy.forwardToken,
+    // Parameters of operations might have names rejected by MCP clients, eg $limit, so that they are exposed with another name
     service: {
-      find: async (params) => (await getService(params)).find(params),
-      create: async (data, params) => (await getService(params)).create(data, params)
+      find: async (params) => _.map(await (await getService(params)).find(params), exposeParameters),
+      create: async (data, params) => {
+        const service = await getService(params)
+        const command = await service.get(data.name)
+        return service.create(_.assign({}, data, { arguments: restoreParameters(command, data.arguments) }), params)
+      }
     }
   })
 

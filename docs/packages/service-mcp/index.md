@@ -144,7 +144,8 @@ Commands are created with the OpenAPI utilities of [feathers-commands](https://k
 - its description is made of the summary and the description of the operation,
 - its effects depend on the HTTP method, `GET` being `read`, `DELETE` being `destructive` and other methods `write`,
 - its input holds the parameters of the operation named after them, plus a `body` property for a JSON request body,
-- query parameters use the form style, eg an array `bbox` not exploded is sent as `bbox=1,2,3,4` and an object `properties` as `status=active&country=FR`,
+- characters rejected by some MCP clients in parameter names, ie other than letters, digits, `_`, `.` and `-`, are removed, eg `$limit` is exposed as `limit`. The service is still requested with the original name,
+- query parameters use the form style, eg an array `bbox` not exploded is sent as `bbox=1,2,3,4` and an object `properties` as `status=active&country=FR`, or `$sort` as `$sort[code]=1` with the `deepObject` style,
 - an HTTP error of the service is mapped to the matching Feathers error, eg `NotFound`.
 
 The definition is loaded on first use, ie the first `tools/list` or `tools/call`, with the same authentication as operations, as it might require the access token of a caller and the service might not be available when the hub starts. It is assumed to be static so that it is not loaded again, unless loading failed.
