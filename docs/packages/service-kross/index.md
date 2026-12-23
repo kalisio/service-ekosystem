@@ -73,7 +73,7 @@ Lists the available datasets, with the JSON schema of their properties for DuckD
 | Body field | Type | Description |
 |---|---|---|
 | `output.dataset` | string | **required** - dataset whose features are returned |
-| `output.project` | array | properties to return, instead of the ones configured for the dataset |
+| `output.project` | array | properties to return among the ones of the dataset, or `*` for all of them, instead of the ones configured by default |
 | `output.query` | CQL2-JSON | additional filter on the returned features |
 | `output.geometry` | string | how to return the geometry of the features, see [below](#output-geometry), default `full` |
 | `output.tolerance` | number | simplification tolerance in degrees when `output.geometry` is `simplify`, default `0.0001` (about 10 meters) |
@@ -100,8 +100,8 @@ curl -X POST http://localhost:8081/api/intersect \
 ```
 
 ::: warning
-A limit or tolerance that is not positive, or an unknown output geometry, is rejected with a `400` error. Other invalid
-inputs, eg an unknown dataset or property, are only logged and give an empty collection.
+A limit or tolerance that is not positive, an unknown output geometry or an unknown property in
+`output.project` is rejected with a `400` error. Other invalid inputs, eg an unknown dataset or filter property, are only logged and give an empty collection.
 :::
 
 #### Output geometry
