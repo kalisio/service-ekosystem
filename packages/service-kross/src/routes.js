@@ -100,6 +100,14 @@ export default async function (app) {
       outputProvider = Providers.get(app).find((p) => p.isDefault)
     }
 
+    if (outputProvider && typeof outputProvider.checkOutput === 'function') {
+      try {
+        outputProvider.checkOutput(options.output)
+      } catch (error) {
+        throw new errors.BadRequest(error.message)
+      }
+    }
+
     debug(`/intersect: ${overlayProvider?.name ?? 'null'} x ${outputProvider?.name ?? 'null'}`)
 
     // TODO: outputProvider must support intersect operation

@@ -210,6 +210,37 @@ describe('core-service:providers:duckdb', () => {
     })
   })
 
+  describe('intersection output properties', () => {
+    const overlay = { type: 'geometry', value: polygon(0.5, 0.5, 1, 1) }
+    const intersect = (project) => provider.intersect({ output: { dataset: 'squares-nogeocode', project }, overlay })
+
+    it('returns the requested properties', async () => {
+      for (const [project, properties] of [
+        [['code', 'name'], { code: 1, name: 'Alpha' }],
+        ['code', { code: 1 }],
+        ['*', { name: 'Alpha', code: 1 }],
+        [['*'], { name: 'Alpha', code: 1 }],
+        [[], {}]
+      ]) {
+        const results = await intersect(project)
+        expect(results.map(r => r.feature.properties)).toEqual([properties])
+      }
+    })
+
+    it('rejects anything but the properties of the dataset', async () => {
+      for (const property of ['unknown', '1 + 1 AS x', '(SELECT 1) AS x', 'name, code', 'name --', '"name"', '*', 'output.*', 'geom', '__proto__', 'constructor', '', null, 1, ['name']]) {
+        await expect(intersect(['name', property])).rejects.toThrow('Unknown property')
+        expect(() => provider.checkOutput({ dataset: 'squares', project: ['name', property] })).toThrow('Unknown property')
+      }
+    })
+
+    it('checks output options', () => {
+      expect(() => provider.checkOutput({ dataset: 'squares', project: ['name'] })).not.toThrow()
+      expect(() => provider.checkOutput({ dataset: 'squares' })).not.toThrow()
+      expect(() => provider.checkOutput({ dataset: 'unknown', project: ['name'] })).not.toThrow()
+    })
+  })
+
   describe('intersection output geometry', () => {
     const intersect = async (output, value = polygon(1, 1, 3, 1.5)) => {
       const results = await provider.intersect({ output: { dataset: 'squares', ...output }, overlay: { type: 'geometry', value } })

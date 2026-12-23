@@ -170,7 +170,7 @@
       "post": {
         "tags": ["Intersection"],
         "summary": "Intersect an overlay with a source dataset",
-        "description": "Computes the features of the `output` dataset intersecting the `overlay`.\n\nThe overlay is either a GeoJSON geometry or a CQL2-JSON filter selecting features of a dataset (which may be the output dataset itself). Output features can be further filtered with `output.query` and their properties selected with `output.project`. Use `output.geometry` to simplify, clip or omit their geometry.\n\nResults are limited to `limit` features (default `paginate.default.intersect`, 1000, capped by `paginate.max.intersect`, 10000). Each returned feature carries a `kross` annotation with the name of the output dataset.\n\nRequest bodies are not validated yet: invalid inputs and provider errors are logged and result in an empty collection rather than an error response (e.g. unknown dataset or property, unsupported CQL2 operator).",
+        "description": "Computes the features of the `output` dataset intersecting the `overlay`.\n\nThe overlay is either a GeoJSON geometry or a CQL2-JSON filter selecting features of a dataset (which may be the output dataset itself). Output features can be further filtered with `output.query` and their properties selected with `output.project`. Use `output.geometry` to simplify, clip or omit their geometry.\n\nResults are limited to `limit` features (default `paginate.default.intersect`, 1000, capped by `paginate.max.intersect`, 10000). Each returned feature carries a `kross` annotation with the name of the output dataset.\n\nRequest bodies are not validated yet: invalid inputs and provider errors are logged and result in an empty collection rather than an error response (e.g. unknown dataset or filter property, unsupported CQL2 operator).",
         "operationId": "intersect",
         "requestBody": {
           "required": true,
@@ -235,7 +235,7 @@
             }
           },
           "400": {
-            "description": "Invalid request: a limit or an output tolerance that is not positive, or an unknown output geometry",
+            "description": "Invalid request: a limit or an output tolerance that is not positive, an unknown output geometry or an unknown output property",
             "content": {
               "application/json": {
                 "schema": {
@@ -371,7 +371,7 @@
               },
               "project": {
                 "type": "array",
-                "description": "Properties to include in the output features, replacing the properties configured for the dataset",
+                "description": "Properties to include in the output features, replacing the properties configured for the dataset. Must be properties of the dataset as listed by `/capabilities/intersect`, or only `*` to get all of them.",
                 "items": {
                   "type": "string"
                 }

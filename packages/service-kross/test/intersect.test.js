@@ -104,6 +104,23 @@ describe('kross:intersect', () => {
     })
   })
 
+  describe('output properties', () => {
+    const overlay = geometryOverlay(polygon(0.5, 0.5, 1, 1))
+
+    it('returns the requested properties', async () => {
+      const collection = await (await intersect({ output: { dataset: 'squares-names', project: ['code'] }, overlay })).json()
+      expect(collection.features.map(feature => feature.properties)).toEqual([{ code: 1 }])
+    })
+
+    it('rejects anything but the properties of the dataset', async () => {
+      for (const property of ['unknown', '1 + 1 AS x', '(SELECT 1) AS x']) {
+        const response = await intersect({ output: { dataset: 'squares', project: ['name', property] }, overlay })
+        expect(response.status).toBe(400)
+        expect((await response.json()).message).toBe(`Unknown property ${property} in dataset squares`)
+      }
+    })
+  })
+
   describe('output geometry', () => {
     const overlay = geometryOverlay(polygon(0.5, 0.5, 1, 1))
     const output = (options) => ({ dataset: 'squares-names', ...options })

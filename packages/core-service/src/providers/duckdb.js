@@ -129,6 +129,19 @@ function getOutputGeometry (dataset, { geometry = 'full', tolerance = DEFAULT_SI
   }
 }
 
+// Get the properties requested by the user, only the columns of the dataset are allowed
+// as identifiers can't be given as prepared statement parameters, '*' stands for all of them
+function getProjectedProperties (dataset, { project }) {
+  const properties = _.castArray(project)
+  if (_.isEqual(properties, ['*'])) return Object.keys(dataset.schema.properties)
+  properties.forEach((property) => {
+    if (!_.isString(property) || !Object.hasOwn(dataset.schema.properties, property)) {
+      throw new Error(`Unknown property ${property} in dataset ${dataset.name}`)
+    }
+  })
+  return properties
+}
+
 function getOutputQuery (dataset, output) {
   const sql = []
   const params = []
@@ -136,8 +149,7 @@ function getOutputQuery (dataset, output) {
   sql.push('SELECT')
   sql.push(`  ${getOutputGeometry(dataset, output)} AS geom`)
   if (output.project) {
-    const project = Array.isArray(output.project) ? output.project : [output.project]
-    project.forEach((prop) => { sql.push(`, ${prop}`) })
+    getProjectedProperties(dataset, output).forEach((prop) => { sql.push(`, output.${quoteIdentifier(prop)}`) })
   } else {
     dataset.properties.forEach((prop) => { sql.push(`, ${prop}`) })
   }
@@ -274,6 +286,12 @@ export async function createDuckDBProvider ({ config, app = {} }) {
 
       const rows = await runQuery(sql, params)
       return toGeometryCollection(rows)
+    },
+
+    // Throws if the output options are not valid for the dataset, so that the error can be reported to the user
+    checkOutput (output) {
+      const dataset = datasetByName(_.get(output, 'dataset'))
+      if (dataset && output.project) getProjectedProperties(dataset, output)
     },
 
     async intersect ({ output, overlay, limit, profile }) {
