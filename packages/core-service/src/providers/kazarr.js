@@ -3,8 +3,9 @@ import makeDebug from 'debug'
 
 const debug = makeDebug('core-service:providers:kazarr')
 
-// Output parameters that are handled by the provider itself and not forwarded to Kazarr
-const RESERVED_OUTPUT_KEYS = ['dataset']
+// Output parameters that are not forwarded to Kazarr, either handled by the provider itself
+// or meaningless for grid points (geometry and its simplification tolerance)
+const RESERVED_OUTPUT_KEYS = ['dataset', 'geometry', 'tolerance']
 // Properties to keep from FeatureCollection properties returned by kazarr
 const KEEP_GLOBAL_PROPERTIES = ['times', 'time_reduce', 'spatial_reduce', 'variables']
 

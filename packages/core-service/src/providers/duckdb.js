@@ -18,6 +18,12 @@ const S3_SECRET_KEYS = {
   scope: 'SCOPE'
 }
 
+// How the geometry of the output features is returned by an intersection:
+// as is, simplified, clipped by the overlay, or not at all
+export const OUTPUT_GEOMETRY_MODE = ['full', 'simplify', 'clip', 'none']
+// Default simplification tolerance in the units of the dataset CRS, ie about 10m for WGS84 degrees
+export const DEFAULT_SIMPLIFY_TOLERANCE = 0.0001
+
 export function createS3SecretStatement (s3) {
   const parameters = ['TYPE s3']
   if (s3.provider) parameters.push(`PROVIDER ${s3.provider}`)
@@ -103,12 +109,32 @@ function getOverlayQuery (dataset, overlay, { outputAsGeoJSON = false } = {}) {
   return { sql, params }
 }
 
+// Build the SQL expression of the geometry of the output features
+function getOutputGeometry (dataset, { geometry = 'full', tolerance = DEFAULT_SIMPLIFY_TOLERANCE }) {
+  const column = `output.${dataset.geometry}`
+  switch (geometry) {
+    case 'full':
+      return `ST_AsGeoJSON(${column})`
+    case 'simplify':
+      // The tolerance is part of the statement, make sure it is a number
+      if (!_.isFinite(tolerance) || tolerance <= 0) throw new Error(`Invalid simplification tolerance ${tolerance}`)
+      return `ST_AsGeoJSON(ST_SimplifyPreserveTopology(${column}, ${tolerance}))`
+    case 'clip':
+      // Unlike ST_Intersects, ST_Intersection fails on invalid geometries
+      return `ST_AsGeoJSON(ST_Intersection(ST_MakeValid(${column}), ST_MakeValid(overlay.geom)))`
+    case 'none':
+      return 'NULL'
+    default:
+      throw new Error(`Unsupported output geometry ${geometry}`)
+  }
+}
+
 function getOutputQuery (dataset, output) {
   const sql = []
   const params = []
 
   sql.push('SELECT')
-  sql.push(`  ST_AsGeoJSON(output.${dataset.geometry}) AS geom`)
+  sql.push(`  ${getOutputGeometry(dataset, output)} AS geom`)
   if (output.project) {
     const project = Array.isArray(output.project) ? output.project : [output.project]
     project.forEach((prop) => { sql.push(`, ${prop}`) })

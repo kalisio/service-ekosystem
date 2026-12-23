@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import _ from 'lodash'
 import makeDebug from 'debug'
 import errors from '@feathersjs/errors'
+import { OUTPUT_GEOMETRY_MODE } from '@kalisio/core-service/providers'
 import { Providers } from './providers.js'
 // import { toGeometry } from './utils.js'
 
@@ -61,6 +62,7 @@ export default async function (app) {
     // body needs an 'output'
     // output must contain a 'dataset'
     // output may contain a 'query' that would be a cql2-json filter to fiter output features
+    // output may contain a 'geometry' telling how to return the geometry of output features, with a 'tolerance' to simplify it
     // output may contain additional filtering parameters for the provider to perform intersection post process computations
     // body needs an 'overlay'
     // overlay must contain 'type' that can be 'cql2-json' or 'geometry'
@@ -72,6 +74,16 @@ export default async function (app) {
     else options.limit = _.get(paginate, 'default.intersect', 1000)
     if (!(options.limit > 0)) throw new errors.BadRequest('Intersection expects a positive limit')
     if (_.has(paginate, 'max.intersect')) options.limit = Math.min(options.limit, _.get(paginate, 'max.intersect'))
+
+    const geometry = _.get(body, 'output.geometry')
+    if (!_.isUndefined(geometry) && !OUTPUT_GEOMETRY_MODE.includes(geometry)) {
+      throw new errors.BadRequest(`Intersection expects an output geometry among ${OUTPUT_GEOMETRY_MODE.join(', ')}`)
+    }
+    if (_.has(body, 'output.tolerance')) {
+      const tolerance = _.toNumber(body.output.tolerance)
+      if (!_.isFinite(tolerance) || tolerance <= 0) throw new errors.BadRequest('Intersection expects a positive output tolerance')
+      options.output = { ...body.output, tolerance }
+    }
 
     debug(options)
 

@@ -170,7 +170,7 @@
       "post": {
         "tags": ["Intersection"],
         "summary": "Intersect an overlay with a source dataset",
-        "description": "Computes the features of the `output` dataset intersecting the `overlay`.\n\nThe overlay is either a GeoJSON geometry or a CQL2-JSON filter selecting features of a dataset (which may be the output dataset itself). Output features can be further filtered with `output.query` and their properties selected with `output.project`.\n\nResults are limited to `limit` features (default `paginate.default.intersect`, 1000, capped by `paginate.max.intersect`, 10000). Each returned feature carries a `kross` annotation with the name of the output dataset.\n\nRequest bodies are not validated yet: invalid inputs and provider errors are logged and result in an empty collection rather than an error response (e.g. unknown dataset or property, unsupported CQL2 operator).",
+        "description": "Computes the features of the `output` dataset intersecting the `overlay`.\n\nThe overlay is either a GeoJSON geometry or a CQL2-JSON filter selecting features of a dataset (which may be the output dataset itself). Output features can be further filtered with `output.query` and their properties selected with `output.project`. Use `output.geometry` to simplify, clip or omit their geometry.\n\nResults are limited to `limit` features (default `paginate.default.intersect`, 1000, capped by `paginate.max.intersect`, 10000). Each returned feature carries a `kross` annotation with the name of the output dataset.\n\nRequest bodies are not validated yet: invalid inputs and provider errors are logged and result in an empty collection rather than an error response (e.g. unknown dataset or property, unsupported CQL2 operator).",
         "operationId": "intersect",
         "requestBody": {
           "required": true,
@@ -235,7 +235,7 @@
             }
           },
           "400": {
-            "description": "Invalid request: a limit that is not a positive integer",
+            "description": "Invalid request: a limit or an output tolerance that is not positive, or an unknown output geometry",
             "content": {
               "application/json": {
                 "schema": {
@@ -381,6 +381,17 @@
                 "allOf": [
                   { "$ref": "#/components/schemas/Cql2Json" }
                 ]
+              },
+              "geometry": {
+                "type": "string",
+                "enum": ["full", "simplify", "clip", "none"],
+                "default": "full",
+                "description": "How to return the geometry of the output features: `full` as stored in the dataset, `simplify` with fewer vertices according to `tolerance` (e.g. to display them), `clip` only the part inside the overlay (e.g. to compute areas, features only touching the overlay give lines or points), `none` to get a `null` geometry. Detailed geometries such as administrative boundaries can be very large: prefer `none` when only the properties are needed. Ignored by Kazarr datasets."
+              },
+              "tolerance": {
+                "type": "number",
+                "default": 0.0001,
+                "description": "Simplification tolerance in degrees when `geometry` is `simplify`, must be positive, 0.0001 being about 10 meters. Features are simplified independently: small gaps or overlaps can appear between neighbours."
               }
             }
           },
@@ -419,7 +430,12 @@
             "enum": ["Feature"]
           },
           "geometry": {
-            "$ref": "#/components/schemas/Geometry"
+            "type": "object",
+            "nullable": true,
+            "description": "Geometry of the feature according to `output.geometry`, `null` when it is `none`",
+            "allOf": [
+              { "$ref": "#/components/schemas/Geometry" }
+            ]
           },
           "properties": {
             "type": "object",

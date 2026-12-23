@@ -31,6 +31,13 @@ async function createParquetDataset (filepath) {
       ('Alpha Prime', 3, ST_GeomFromText('POLYGON((10 10, 12 10, 12 12, 10 12, 10 10))'))
     ) AS t(name, code, geom)`)
   await connection.run(`COPY squares TO '${filepath}' (FORMAT parquet)`)
+  // A square covering [30,32]x[30,32] whose bottom edge has a vertex 0.01 off and another one 0.00001 off the resulting edge
+  await connection.run(`
+    COPY (
+      SELECT 'Wavy' AS name, geom,
+        struct_pack(xmin := ST_XMin(geom), ymin := ST_YMin(geom), xmax := ST_XMax(geom), ymax := ST_YMax(geom)) AS geom_bbox
+      FROM (SELECT ST_GeomFromText('POLYGON((30 30, 30.5 30.00501, 31 30.01, 32 30, 32 32, 30 32, 30 30))') AS geom)
+    ) TO '${path.join(path.dirname(filepath), 'wavy.parquet')}' (FORMAT parquet)`)
   connection.closeSync()
   instance.closeSync()
 }
@@ -104,6 +111,7 @@ describe('core-service:providers:duckdb', () => {
           squares: { url: squares, geometry: 'geom', properties: ['name', 'code'], geocode: 'name' },
           // Same data without geocode property, should be skipped by forward geocoding
           'squares-nogeocode': { url: squares, geometry: 'geom', properties: ['name'] },
+          wavy: { url: path.join(dataDir, 'wavy.parquet'), geometry: 'geom', properties: ['name'] },
           stations: { url: stations, geometry: 'geom', properties: ['label'], geocode: 'label' }
         }
       }
@@ -132,7 +140,7 @@ describe('core-service:providers:duckdb', () => {
   })
 
   it('lists capabilities', () => {
-    expect(provider.capabilities({ operation: 'forward' })).toEqual(['duckdb:squares', 'duckdb:squares-nogeocode', 'duckdb:stations'])
+    expect(provider.capabilities({ operation: 'forward' })).toEqual(['duckdb:squares', 'duckdb:squares-nogeocode', 'duckdb:wavy', 'duckdb:stations'])
   })
 
   describe('forward geocoding', () => {
@@ -199,6 +207,67 @@ describe('core-service:providers:duckdb', () => {
 
     it('is aliased as reverse', async () => {
       expect(await provider.reverse({ lat: 1, lon: 3 })).toEqual(await provider.reverseGeocode({ lat: 1, lon: 3 }))
+    })
+  })
+
+  describe('intersection output geometry', () => {
+    const intersect = async (output, value = polygon(1, 1, 3, 1.5)) => {
+      const results = await provider.intersect({ output: { dataset: 'squares', ...output }, overlay: { type: 'geometry', value } })
+      return Object.fromEntries(results.map(({ feature }) => [feature.properties.name, feature]))
+    }
+    const bounds = ({ coordinates }) => {
+      const [xs, ys] = [0, 1].map(i => coordinates[0].map(position => position[i]))
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+    }
+
+    it('returns the full geometry by default', async () => {
+      expect(await intersect({ geometry: 'full' })).toEqual(await intersect({}))
+    })
+
+    it('omits the geometry', async () => {
+      expect(await intersect({ geometry: 'none' })).toEqual({
+        Alpha: { type: 'Feature', geometry: null, properties: { name: 'Alpha', code: 1 } },
+        Beta: { type: 'Feature', geometry: null, properties: { name: 'Beta', code: 2 } }
+      })
+    })
+
+    it('clips the geometry by the overlay', async () => {
+      const { Alpha, Beta } = await intersect({ geometry: 'clip' })
+      expect(bounds(Alpha.geometry)).toEqual([1, 1, 2, 1.5])
+      expect(bounds(Beta.geometry)).toEqual([2, 1, 3, 1.5])
+    })
+
+    it('clips the geometry by an invalid overlay', async () => {
+      // Self-intersecting bow tie
+      const bowTie = { type: 'Polygon', coordinates: [[[0, 0], [1, 1], [1, 0], [0, 1], [0, 0]]] }
+      const { Alpha } = await intersect({ geometry: 'clip' }, bowTie)
+      expect(Alpha.geometry.type).toBe('MultiPolygon')
+    })
+
+    it('clips the geometry by the features of a dataset', async () => {
+      const results = await provider.intersect({
+        output: { dataset: 'squares', geometry: 'clip' },
+        overlay: { type: 'cql2-json', value: { dataset: 'squares', query: { op: '=', args: [{ property: 'code' }, 3] } } }
+      })
+      expect(results).toHaveLength(1)
+      expect(bounds(results[0].feature.geometry)).toEqual([10, 10, 12, 12])
+    })
+
+    it('simplifies the geometry', async () => {
+      const overlay = polygon(31, 31, 31.5, 31.5)
+      const wavy = await intersect({ dataset: 'wavy' }, overlay)
+      const byDefault = await intersect({ dataset: 'wavy', geometry: 'simplify' }, overlay)
+      const simplified = await intersect({ dataset: 'wavy', geometry: 'simplify', tolerance: 0.1 }, overlay)
+      expect(wavy.Wavy.geometry.coordinates[0]).toHaveLength(7)
+      expect(byDefault.Wavy.geometry.coordinates[0]).toHaveLength(6)
+      expect(simplified.Wavy.geometry.coordinates[0]).toHaveLength(5)
+    })
+
+    it('rejects invalid options', async () => {
+      await expect(intersect({ geometry: 'unknown' })).rejects.toThrow('Unsupported output geometry unknown')
+      for (const tolerance of [0, -1, NaN, '0.1) --']) {
+        await expect(intersect({ geometry: 'simplify', tolerance })).rejects.toThrow('Invalid simplification tolerance')
+      }
     })
   })
 

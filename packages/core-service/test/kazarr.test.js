@@ -100,7 +100,7 @@ describe('core-service:providers:kazarr', () => {
 
   it('intersects a dataset with a polygon', async () => {
     const results = await provider.intersect({
-      output: { dataset: 'meteo/arome', variable: 't2m', time: '2026-12-10T12:00:00Z', format: 'raw' },
+      output: { dataset: 'meteo/arome', variable: 't2m', time: '2026-12-10T12:00:00Z', format: 'raw', geometry: 'none', tolerance: 0.1 },
       overlay: { type: 'geometry', value: square(0, 0, 2, 2) },
       limit: 2
     })
@@ -126,7 +126,7 @@ describe('core-service:providers:kazarr', () => {
     expect(request.url.searchParams.get('format')).toBe('geojson')
     expect(request.url.searchParams.get('interp_spatial')).toBe('false')
     expect(request.url.searchParams.get('jwt')).toBe('secret')
-    expect(request.url.searchParams.has('dataset')).toBe(false)
+    for (const key of ['dataset', 'geometry', 'tolerance']) expect(request.url.searchParams.has(key)).toBe(false)
     expect(request.body).toEqual({ polygon: square(0, 0, 2, 2) })
   })
 

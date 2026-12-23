@@ -104,6 +104,40 @@ describe('kross:intersect', () => {
     })
   })
 
+  describe('output geometry', () => {
+    const overlay = geometryOverlay(polygon(0.5, 0.5, 1, 1))
+    const output = (options) => ({ dataset: 'squares-names', ...options })
+
+    it('returns the requested geometry', async () => {
+      const getGeometry = async (options) => (await (await intersect({ output: output(options), overlay })).json()).features[0].geometry
+      expect(await getGeometry({})).toEqual(polygon(0, 0, 2, 2))
+      expect(await getGeometry({ geometry: 'full' })).toEqual(polygon(0, 0, 2, 2))
+      expect(await getGeometry({ geometry: 'none' })).toBeNull()
+      const clipped = await getGeometry({ geometry: 'clip' })
+      expect(clipped.coordinates[0]).toEqual(expect.arrayContaining(polygon(0.5, 0.5, 1, 1).coordinates[0]))
+      // Numeric strings are accepted
+      for (const tolerance of [0.1, '0.1']) {
+        expect((await getGeometry({ geometry: 'simplify', tolerance })).coordinates[0]).toHaveLength(5)
+      }
+    })
+
+    it('rejects invalid output geometries', async () => {
+      for (const geometry of ['unknown', null, 1]) {
+        const response = await intersect({ output: output({ geometry }), overlay })
+        expect(response.status).toBe(400)
+        expect((await response.json()).message).toBe('Intersection expects an output geometry among full, simplify, clip, none')
+      }
+    })
+
+    it('rejects invalid tolerances', async () => {
+      for (const tolerance of [0, -1, 'abc', null]) {
+        const response = await intersect({ output: output({ geometry: 'simplify', tolerance }), overlay })
+        expect(response.status).toBe(400)
+        expect((await response.json()).message).toBe('Intersection expects a positive output tolerance')
+      }
+    })
+  })
+
   describe('errors', () => {
     it('logs provider errors and returns an empty collection', async () => {
       const error = vi.spyOn(app.logger, 'error').mockImplementation(() => {})
