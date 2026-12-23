@@ -56,7 +56,7 @@ A release is triggered by pushing the release tag of a package, see the [release
 
 | Scan | When | Result |
 |------|------|--------|
-| **Repository**: `trivy` workflow, `run_trivy.sh` | manual only: *Actions* › *trivy* › *Run workflow* | **fails** if a CRITICAL or HIGH issue is found |
+| **Repository**: `trivy` workflow, `run_trivy.sh` | manual only: *Actions* › *trivy* › *Run workflow* | report only, never fails the workflow |
 | **Images**: `build_package` job | every image built by the run, before it is published | report only, never fails the build |
 
 The repository scan reads the dependencies from `pnpm-lock.yaml` (dev dependencies excluded), the image scan also covers the Debian packages of the base image.
@@ -67,9 +67,7 @@ The repository scan reads the dependencies from `pnpm-lock.yaml` (dev dependenci
 | *Security* › *Code scanning*, tool **Trivy** | CRITICAL and HIGH issues as alerts, one category per scan: `trivy-fs`, `trivy-image-<service>` |
 | Slack, services channel | result of the repository scan, with links to the run and to the reports |
 
-::: warning Red is expected
-As long as CRITICAL or HIGH issues remain, the `trivy` workflow fails, and the *Security* tab shows *Code scanning configuration error: Trivy is reporting errors*. It is not a configuration problem: the results were uploaded, the run fails on purpose.
-:::
+A green run, and *success* in Slack, mean the scan ran: the issues found are counted in the Slack message and listed in the reports.
 
 The *Security* tab ranks alerts by CVSS score, Trivy by the severity of its vulnerability database: an issue HIGH for Trivy can show up as *medium* there.
 

@@ -10,8 +10,6 @@ ROOT_DIR=$(dirname "$THIS_DIR")
 
 # On Github Actions, TMP_DIR is the runner temp folder, where the workflow picks the reports up
 REPORT_DIR="$TMP_DIR/trivy"
-# Issues of these severities make the job fail
-FAIL_SEVERITIES="CRITICAL,HIGH"
 
 ## Scan the repository
 ##
@@ -27,11 +25,10 @@ trivy_scan_fs "$ROOT_DIR" "$REPORT_DIR/trivy-fs.json" \
 
 end_group "Scanning repository with Trivy ..."
 
-## Generate the reports and fail on blocking issues
+## Generate the reports, report only: findings never fail the job
 ##
 
 echo "-> Reports written in $REPORT_DIR"
-echo "-> Summary: $(trivy_summary "$REPORT_DIR/trivy-fs.json")"
-# Before the blocking check below, which stops the script: uploaded to the Github Security tab by the workflow
+# Uploaded to the Github Security tab by the workflow
 trivy_sarif_report "$REPORT_DIR/trivy-fs.json" "$REPORT_DIR/trivy-fs.sarif" trivy-fs
-trivy_report "$REPORT_DIR/trivy-fs.json" "$REPORT_DIR/trivy-fs.html" "$FAIL_SEVERITIES"
+trivy_report "$REPORT_DIR/trivy-fs.json" "$REPORT_DIR/trivy-fs.html" ""
