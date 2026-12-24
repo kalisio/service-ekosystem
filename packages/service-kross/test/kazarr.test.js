@@ -44,7 +44,8 @@ function createKazarrMock () {
       }
       const { polygon } = JSON.parse(body)
       requests.push({ url, polygon })
-      const polygons = polygon.type === 'Polygon' ? [polygon.coordinates] : polygon.coordinates
+      const geometries = polygon.type === 'FeatureCollection' ? polygon.features.map(feature => feature.geometry) : [polygon]
+      const polygons = geometries.flatMap(({ type, coordinates }) => type === 'Polygon' ? [coordinates] : coordinates)
       const variable = url.searchParams.get('variable')
       res.end(JSON.stringify({
         type: 'FeatureCollection',
@@ -130,7 +131,9 @@ describe('kross:kazarr', () => {
       output: { dataset: 'meteo/arome', variable: 't2m' },
       overlay: { type: 'cql2-json', value: { dataset: 'squares', query: { op: 'in', args: [{ property: 'name' }, ['A', 'B']] } } }
     })
-    expect(kazarr.requests[0].polygon.type).toBe('MultiPolygon')
+    // A and B share a boundary so that they have to be kept as separate features
+    expect(kazarr.requests[0].polygon.type).toBe('FeatureCollection')
+    expect(kazarr.requests[0].polygon.features.map(feature => feature.geometry.type)).toEqual(['Polygon', 'Polygon'])
     expect(collection.features.map(feature => feature.geometry.coordinates).sort()).toEqual([[1, 1], [3, 1]])
   })
 })

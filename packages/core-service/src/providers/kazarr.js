@@ -9,8 +9,8 @@ const RESERVED_OUTPUT_KEYS = ['dataset', 'geometry', 'tolerance']
 // Properties to keep from FeatureCollection properties returned by kazarr
 const KEEP_GLOBAL_PROPERTIES = ['times', 'time_reduce', 'spatial_reduce', 'variables']
 
-// Collect the polygons of any GeoJSON object (geometry, feature, collections)
-// as an array of polygon coordinates, non polygonal geometries are ignored
+// Collect the polygonal geometries of any GeoJSON object (geometry, feature, collections),
+// others are ignored
 function collectPolygons (input, polygons = []) {
   if (!_.isPlainObject(input)) return polygons
   switch (input.type) {
@@ -23,24 +23,27 @@ function collectPolygons (input, polygons = []) {
       _.forEach(input.geometries, (geometry) => collectPolygons(geometry, polygons))
       return polygons
     case 'Polygon':
-      if (Array.isArray(input.coordinates)) polygons.push(input.coordinates)
-      return polygons
     case 'MultiPolygon':
-      if (Array.isArray(input.coordinates)) polygons.push(...input.coordinates)
+      if (!_.isEmpty(input.coordinates)) polygons.push(_.pick(input, ['type', 'coordinates']))
       return polygons
     default:
       return polygons
   }
 }
 
-// Kazarr only extracts data within a Polygon or a MultiPolygon,
-// returns null if the input does not contain any polygon
+// Kazarr extracts data within a Polygon, a MultiPolygon or a FeatureCollection of them,
+// returns null if the input does not contain any polygon.
+// Multiple geometries are not gathered into a single MultiPolygon as it would be invalid
+// when they share boundaries (eg neighbouring municipalities)
 export function toKazarrPolygon (input) {
   const polygons = collectPolygons(input)
   if (_.isEmpty(polygons)) return null
   return polygons.length === 1
-    ? { type: 'Polygon', coordinates: polygons[0] }
-    : { type: 'MultiPolygon', coordinates: polygons }
+    ? polygons[0]
+    : {
+        type: 'FeatureCollection',
+        features: polygons.map((geometry) => ({ type: 'Feature', properties: {}, geometry }))
+      }
 }
 
 // Build Kazarr query string, arrays are repeated (eg variables=a&variables=b)

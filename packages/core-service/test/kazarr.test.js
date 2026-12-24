@@ -130,17 +130,20 @@ describe('core-service:providers:kazarr', () => {
     expect(request.body).toEqual({ polygon: square(0, 0, 2, 2) })
   })
 
-  it('merges overlay polygons into a MultiPolygon', async () => {
+  it('sends multiple overlay geometries as a FeatureCollection', async () => {
+    const islands = { type: 'MultiPolygon', coordinates: [square(4, 4, 5, 5).coordinates, square(6, 6, 7, 7).coordinates] }
     await provider.intersect({
       output: { dataset: 'meteo/arome', variable: 't2m' },
       overlay: {
         type: 'geometry',
-        value: { type: 'GeometryCollection', geometries: [square(0, 0, 1, 1), { type: 'MultiPolygon', coordinates: [square(2, 2, 3, 3).coordinates] }] }
+        value: { type: 'GeometryCollection', geometries: [square(0, 0, 1, 1), square(1, 0, 2, 1), islands] }
       }
     })
+    // Adjacent polygons are kept apart, and the parts of a MultiPolygon together
     expect(mock.requests[0].body.polygon).toEqual({
-      type: 'MultiPolygon',
-      coordinates: [square(0, 0, 1, 1).coordinates, square(2, 2, 3, 3).coordinates]
+      type: 'FeatureCollection',
+      features: [square(0, 0, 1, 1), square(1, 0, 2, 1), islands]
+        .map((geometry) => ({ type: 'Feature', properties: {}, geometry }))
     })
   })
 
@@ -170,6 +173,9 @@ describe('core-service:providers:kazarr', () => {
     expect(toKazarrPolygon(null)).toBeNull()
     expect(toKazarrPolygon({ type: 'LineString', coordinates: [[0, 0], [1, 1]] })).toBeNull()
     expect(toKazarrPolygon({ type: 'Feature', geometry: square(0, 0, 1, 1) })).toEqual(square(0, 0, 1, 1))
+    const islands = { type: 'MultiPolygon', coordinates: [square(0, 0, 1, 1).coordinates, square(2, 2, 3, 3).coordinates] }
+    expect(toKazarrPolygon(islands)).toEqual(islands)
+    expect(toKazarrPolygon({ type: 'FeatureCollection', features: [] })).toBeNull()
     expect(toKazarrPolygon({
       type: 'FeatureCollection',
       features: [{ type: 'Feature', geometry: square(0, 0, 1, 1) }, { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] } }]
